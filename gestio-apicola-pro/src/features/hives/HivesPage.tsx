@@ -8,10 +8,12 @@ import { QUEEN_COLOR_LABELS } from '../../domain/types';
 import { fold, plural } from '../../domain/text';
 import { isQrScannerSupported } from '../../platform/scanner';
 import { Field } from '../../ui/Field';
+import { Icon } from '../../ui/Icon';
 import { PageHeader } from '../../ui/PageHeader';
 import { QueenColorDot } from '../../ui/QueenColorDot';
 import { StrengthHex } from '../../ui/StrengthHex';
 import { QrScanPanel } from './QrScanPanel';
+import { hiveDivisionTexts } from './hiveDivisions';
 
 const PAGE_SIZE = 50;
 
@@ -23,6 +25,7 @@ export function HivesPage() {
   const rows = useLiveQuery(() => catalog.listHives(), [catalog]);
   const apiaries = useLiveQuery(() => catalog.listActiveApiaries(), [catalog]);
   const queensByHive = useLiveQuery(() => catalog.activeQueensByHive(), [catalog]);
+  const divisionsByHive = useLiveQuery(() => catalog.divisionsByHive(), [catalog]);
   const [filters, setFilters] = useState({ q: '', apiary: params.get('apiari') ?? '', kind: '', strength: '', status: 'active' });
   const [page, setPage] = useState(0);
   const [scanning, setScanning] = useState(false);
@@ -118,7 +121,17 @@ export function HivesPage() {
                   })()}
                   <span className="module-link__text">
                     {hive.code}
-                    <small>{KIND_LABELS[hive.kind]} · {apiaryName ?? 'Sense apiari'}{hive.status !== 'active' ? ` · ${STATUS_LABELS[hive.status]}` : ''}</small>
+                    <small>
+                      {KIND_LABELS[hive.kind]} · {apiaryName ?? 'Sense apiari'}{hive.status !== 'active' ? ` · ${STATUS_LABELS[hive.status]}` : ''}
+                      {hiveDivisionTexts(divisionsByHive?.get(hive.id)).map((text) => (
+                        <span key={text} className="hive-division"> · <Icon name="breeding" size={14} /> {text}</span>
+                      ))}
+                    </small>
+                    {hive.notes.trim() && (
+                      <small className="hive-notes" title={hive.notes.trim()}>
+                        <span className="hive-notes__label">Observacions:</span> {hive.notes.trim()}
+                      </small>
+                    )}
                   </span>
                   <span className="tag">{STRENGTH_LABELS[hive.strength]}</span>
                 </Link>

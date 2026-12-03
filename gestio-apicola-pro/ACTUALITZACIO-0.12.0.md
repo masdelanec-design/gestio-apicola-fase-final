@@ -38,6 +38,10 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 - Servei nou `catalogService.latestActivityByApiary()` (només lectura; consulta reactiva: s'actualitza en registrar una actuació). Exclou registres i ruscos de la paperera. A igualtat de data, guanya el registre creat més tard.
 - Els tractaments i les alimentacions són de rusc: s'atribueixen a l'apiari on és **ara** el rusc (mateix criteri que els informes, perquè el model no guarda l'historial de trasllats). La «visita» és la revisió general d'apiari (`inspections`).
 
+### 2.4 Llistat de ruscos: divisions i observacions
+- Al costat de «Rusc · Finca» (i de l'indicador de la reina), cada rusc o nucli indica les **divisions**: «Dividit el 15 d’abr. 2026 → N-1» (o «Dividit 2 vegades, l’última …») si se n'han fet a partir d'ell, i «Prové de la divisió de R-1 (15 d’abr. 2026)» si ha rebut una divisió. Les divisions a la paperera no compten. Servei `catalogService.divisionsByHive()` (només lectura, reactiu).
+- Les **observacions** del rusc es mostren a sota («Observacions: …»), retallades a dues línies; el text complet surt en passar-hi per sobre. Sense observacions no es mostra res.
+
 ## 3. Esquema de dades i migració
 - **No cal migració ni canvi de versió de l'esquema**: `color` és un camp nou **no indexat** dins de la taula `queens`; Dexie no requereix canviar l'esquema (continua a v9).
 - **Compatibilitat amb dades antigues**: les reines guardades amb la v0.11.0 (o restaurades d'una còpia antiga) no tenen `color`. No es reescriuen: en llegir-les es tracten com a «sense color» (`normalizeQueenColor` / `withQueenColor`), i el component també és robust davant valors desconeguts. La validació accepta el camp absent i rebutja colors desconeguts.
@@ -45,11 +49,12 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 
 ## 4. Proves executades (resultats reals)
 - `npm run typecheck`: sense errors.
-- `npm test`: **39 fitxers, 228 proves superades** (206 de la v0.11.0 + 22 noves), sense avisos a la consola.
+- `npm test`: **41 fitxers, 232 proves superades** (206 de la v0.11.0 + 26 noves), sense avisos a la consola.
 - `npm run build`: correcte (PWA, 21 entrades precarregades). Avís existent de mida del fragment JS (> 500 kB), no bloquejant.
 - `npm run build:embedded`: correcte (`dist-embedded/index.html`).
 
 Proves noves:
+- `src/services/hiveDivisions.test.ts` i `src/features/hives/hivesList.ui.test.tsx`: divisions com a origen (una i diverses) i com a destí (nucli nou i rusc existent), paperera exclosa, apostrofació de la data; observacions al llistat, buides no es mostren i s'actualitzen soles.
 - `src/services/apiaryLatest.test.ts` i `src/features/apiaries/apiaries.ui.test.tsx`: darrer tractament, alimentació i visita per apiari; tractament i alimentació de tot l'apiari (recompte de ruscos); sense barrejar apiaris; paperera exclosa; desempat per creació; trasllat del rusc; textos «Cap … registrat»; actualització automàtica del llistat; fitxa de l'apiari.
 - `src/features/hives/hiveDetail.ui.test.tsx` (interfície completa): reina blava → indicador a la fitxa, al llistat de ruscos i a l'apiari; canvi a groc a tots els llocs; trasllat a un altre rusc (desapareix de l'anterior i apareix al nou); substituïda → sense indicador; el mateix cicle amb un nucli (inclou contorn del blanc i reina morta); rusc sense reina; ordre de les seccions i historial amb les dades reals, sense activitats d'altres ruscos ni revisions d'apiari.
 - `src/services/hiveActivity.test.ts`: revisió i incidència (generals d'apiari, no apareixen al rusc), alimentació, tractament, registre i canvi de reina; ordre cronològic i desempat per marca temporal; cap activitat d'un altre rusc; edició (data i dosi actualitzades, canvi anotat) i eliminació (desapareix dels registres vigents i l'historial anota l'enviament a la paperera una sola vegada); **tancar i tornar a obrir la base de dades** conserva historial i colors; trasllat rusc → nucli; dues reines actives rebutjades; dades antigues sense color.
