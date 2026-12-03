@@ -68,5 +68,9 @@ Les proves s'executen amb IndexedDB simulada (`fake-indexeddb`) i jsdom. No s'ha
 - **Eliminar una activitat**: el registre va a la paperera (es pot restaurar) i deixa de constar com a vigent; l'historial, que és un registre d'auditoria, conserva l'alta i hi afegeix «Enviat a la paperera» (comportament existent del projecte, ara provat).
 - **Historial d'una reina traslladada**: els esdeveniments de la reina es mostren al rusc on es troba ara (el model no guarda l'historial temporal del vincle reina-rusc). El trasllat queda anotat a l'historial de la reina.
 - El model no té camps de cria i reserves per rusc (les revisions són d'apiari): la secció «Cria i reserves» no s'ha creat per no inventar dades.
-- `npm ci` informa de 6 vulnerabilitats en dependències de desenvolupament/compilació; no s'ha aplicat `npm audit fix --force` per no introduir canvis incompatibles.
+- **Vulnerabilitats de dependències resoltes (0 vulnerabilitats a `npm audit`)**. Totes eren d'eines de desenvolupament, no del codi que s'executa al navegador:
+  - `cross-spawn` 7.0.6 → 7.1.2 (crítica; via `@capacitor/cli` i `workbox-build`), amb `npm audit fix`.
+  - `tar` 7.5.23 → 8.1.0 (alta; via `@capacitor/cli`), amb `overrides` a `package.json`. Capacitor només en fa servir `tar.extract({ file, cwd })`, que no canvia a la v8. Provat amb `npx cap add android` en una còpia temporal: la plantilla Android s'extreu i els fitxers web es copien correctament. **`tar` 8 requereix Node.js 22 o superior** per a les ordres de Capacitor (`npx cap …`).
+  - `glob` 11.1.0 → 14.0.7 i `minimatch` 10.2.6 → 11.0.9 (moderades; via `vite-plugin-pwa` → `workbox-build`), amb `overrides`. Workbox només en fa servir `globSync(pattern, opcions)`. El service worker generat precarrega els mateixos 21 fitxers. Desapareix també l'avís «npm warn deprecated glob@11.1.0».
+  - No s'ha fet servir `npm audit fix --force`, que hauria baixat `vite-plugin-pwa` a la 1.1.0.
 - Avís de mida del fragment JS en compilar (ja existent).

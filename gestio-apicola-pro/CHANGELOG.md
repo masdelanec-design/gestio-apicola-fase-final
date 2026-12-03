@@ -6,6 +6,7 @@
 - **Historial d'activitat a la part superior de la fitxa del rusc** (just després de l'estat i la reina): línia temporal amb icona i etiqueta per tipus, data de realització, resum del registre i autoria; de més recent a més antiga; desplaçable i paginada. Nova secció «Població i fortalesa». Les revisions i incidències generals d'apiari continuen a l'apiari.
 - **Apiaris**: el llistat i la fitxa de cada apiari mostren, a més dels ruscos i nuclis, l'últim tractament (producte i data), l'última alimentació (tipus i data) i l'última visita (revisió general). Només lectura, sense canvis d'esquema.
 - **Ruscos**: el llistat indica, al costat de «Rusc · Finca» i la reina, si s'ha fet una divisió del rusc (o de quina divisió prové el nucli) i mostra les observacions del rusc.
+- **Dependències**: `npm audit` passa de 6 vulnerabilitats (4 moderades, 1 alta, 1 crítica) a 0, totes d'eines de desenvolupament: `cross-spawn` 7.1.2 (`npm audit fix`) i, amb `overrides`, `tar` 8.1.0 per a `@capacitor/cli` i `glob` 14 per a `workbox-build`. Les ordres de Capacitor requereixen Node.js 22 o superior.
 - Sense migració: camp no indexat, esquema v9. Les reines antigues sense color es llegeixen com a «sense color»; les còpies de la v0.11.0 es restauren igual.
 - Verificació: comprovació de tipus, **232 proves** (26 noves), compilació de producció i compilació embedded. Detall a `ACTUALITZACIO-0.12.0.md`.
 
