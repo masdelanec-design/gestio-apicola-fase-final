@@ -58,9 +58,13 @@ Android només instal·la un APK nou damunt de l'anterior (conservant-ne les dad
 ## 4. Proves executades (resultats reals)
 - `npm run typecheck`: sense errors.
 - `npm test`: **45 fitxers, 272 proves superades** (253 de la v0.12.0 + 19 noves), sense avisos a la consola.
-- `npm run build` (PWA, 21 entrades precarregades), `npm run build:embedded` i `npm run build:android` (sense `sw.js`): correctes.
+- `npm run build` (PWA), `npm run build:embedded` i `npm run build:android` (sense `sw.js`): correctes. La PWA ara precarrega 26 entrades: les 21 d'abans més 5 fragments petits (11 kB en total) amb les implementacions web dels connectors, que al navegador no s'arriben a fer servir.
 - `npx cap sync android`: correcte, amb els 6 connectors detectats.
-- **Compilació de l'APK a GitHub Actions**: vegeu la secció 6.
+- **Compilació de l'APK a GitHub Actions** (execucions reals de la PR #5): totes les passes correctes, unes 2,5 min.
+  - La comprovació automàtica de l'APK amb `aapt2` dona: paquet `cat.gestioapicola.pro`, versionCode 1300, versionName 0.13.0 i targetSdk 36.
+  - Permisos: `INTERNET`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` i `CAMERA`, més `ACCESS_NETWORK_STATE` (l'afegeix el connector de geolocalització) i el permís intern que AndroidX afegeix a totes les apps.
+  - 22 fitxers web dins de l'APK, sense Service Worker. Mida: 8,8 MB (7,8 MB l'artifact comprimit).
+  - Com que encara no hi ha el secret de la clau estable, l'execució avisa que la signatura és temporal.
 
 Proves noves:
 - `src/platform/native.test.ts` (13), amb els connectors simulats:
