@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCatalog } from '../../app/useCatalog';
 import type { Apiary } from '../../domain/types';
 import { formatCoordinate, plural } from '../../domain/text';
-import { formatKm, haversineKm, navigationUrl, projectPoints } from '../../domain/geo';
+import { formatKm, haversineKm, projectPoints } from '../../domain/geo';
+import { navigationHref } from '../../platform/navigation';
 import { Icon } from '../../ui/Icon';
 import { PageHeader } from '../../ui/PageHeader';
 
@@ -91,7 +92,7 @@ export function MapPage() {
                     <Link to={`/apiaris/${apiary.id}`}>{apiary.name}</Link>
                     <small className="muted block">{formatCoordinate(apiary.latitude)}, {formatCoordinate(apiary.longitude)}</small>
                   </span>
-                  <a className="btn btn--quiet" href={navigationUrl({ latitude: apiary.latitude!, longitude: apiary.longitude! })} target="_blank" rel="noreferrer">Navegar-hi</a>
+                  <a className="btn btn--quiet" href={navigationHref({ latitude: apiary.latitude!, longitude: apiary.longitude! }, apiary.name)} target="_blank" rel="noreferrer">Navegar-hi</a>
                 </li>
               ))}
             </ul>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mateixos colors que la PWA (theme_color i icona). -->
+    <color name="app_propolis">#2B2118</color>
+    <color name="app_honey">#F2A900</color>
+</resources>

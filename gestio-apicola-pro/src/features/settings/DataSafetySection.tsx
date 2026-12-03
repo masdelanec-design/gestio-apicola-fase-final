@@ -40,7 +40,7 @@ export function DataSafetySection() {
 
   const onBackup = () => run(async () => {
     const { filename, bytes } = await safety.exportBackup(deviceId);
-    downloadBinaryFile(filename, bytes);
+    await downloadBinaryFile(filename, bytes);
     setNotice({ kind: 'ok', text: `Còpia creada: ${filename}. Guarda-la fora d'aquest dispositiu.` });
   });
 
@@ -80,7 +80,7 @@ export function DataSafetySection() {
             <p className="muted">Només el propietari o l'encarregat poden crear còpies, restaurar-les i comprovar la integritat.</p>
           )}
         </div>
-        {!canDownload && <p className="status">La descàrrega de còpies no està disponible en aquesta versió (versió allotjada o aplicació Android).</p>}
+        {!canDownload && <p className="status">La descàrrega de còpies no està disponible en aquesta versió allotjada: feu servir l'app al navegador o l'aplicació Android.</p>}
         {notice && (
           <div role="status" className={`status status--${notice.kind}`}>
             <p>{notice.text}</p>

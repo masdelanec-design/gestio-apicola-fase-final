@@ -1,4 +1,4 @@
-# Gestió Apícola Pro — Arquitectura (Fases 1 a 7)
+# Gestió Apícola Pro — Arquitectura (Fases 1 a 10)
 
 Aplicació web professional, offline-first i preparada per empaquetar-se a Android amb Capacitor.
 Les dades viuen al dispositiu (IndexedDB); no hi ha cap dependència d'un servidor ni de cap servei al núvol.
@@ -22,8 +22,10 @@ Les dades viuen al dispositiu (IndexedDB); no hi ha cap dependència d'un servid
 ```
 gestio-apicola-pro/
 ├─ ARCHITECTURE.md · CHANGELOG.md · README.md
-├─ capacitor.config.ts          Configuració Android (Fase 10)
-├─ vite.config.ts               Vite + PWA (Service Worker, manifest) + proves
+├─ capacitor.config.ts          Configuració Android (Fase 10): webDir dist-android, pantalla d'inici, barres del sistema
+├─ vite.config.ts               Vite + PWA (Service Worker, manifest) + proves; mode «android» sense Service Worker
+├─ android/                     Projecte natiu de Capacitor (Fase 10): manifest amb permisos, icones, versió des de package.json
+├─ scripts/android-resources.py Icones i pantalla d'inici d'Android a partir de favicon.svg
 ├─ public/                      Icones PWA i favicon
 └─ src/
    ├─ main.tsx                  Arrencada: obre la BD, identitat del dispositiu, errors d'inici
@@ -33,7 +35,7 @@ gestio-apicola-pro/
    ├─ domain/                   types · errors · validation · colony · history · text · upgrades · ids (UUID) · permissions (rols i permisos)
    ├─ data/                     db.ts (esquema v8 + migracions) · repository(ies) · backup · exchange · integrity · operationLog · meta
    ├─ services/                 catalogService (apiaris, ruscos, reines, cerca global, historial d'apiari i de rusc) · husbandryService (tractaments, alimentació, reproducció, collites) · workersService (perfils, usuari actiu, traçabilitat) · exchangeService (fitxers d'intercanvi) · dashboardService · fieldService · storageService · safetyService
-   ├─ platform/                 runtime.ts (web / Android / iOS) · files.ts (descàrrega de fitxers) · zip.ts (ZIP sense dependències) · encryption.ts (PBKDF2 + AES-GCM)
+   ├─ platform/                 runtime.ts (web / Android / iOS) · files.ts (descàrrega o menú «Compartir») · geolocation.ts · camera.ts / nativeCamera.ts · nativeShell.ts («Enrere», pantalla d'inici) · navigation.ts · zip.ts (ZIP sense dependències) · encryption.ts (PBKDF2 + AES-GCM)
    ├─ ui/                       Icon · StrengthHex · PageHeader · Field · Segmented · ConfirmPanel · HistoryList
    ├─ styles/global.css         Sistema de disseny (variables, mòbil primer)
    └─ test/                     setup (IndexedDB simulat) i factories
@@ -99,8 +101,8 @@ gestio-apicola-pro/
 | 6 | Treballadors i permisos | **Completada i validada (144 proves)** |
 | 7 | Intercanvi complet (ZIP) i incremental | **Completada i validada (175 proves)** |
 | 8 | GPS, fotografies i mapes | **Completada i validada (204 proves)** |
-| 9 | Estadístiques i informes (PDF, Excel) | Pendent |
-| 10 | Optimització, proves i Android (`npx cap add android`) | Pendent |
+| 9 | Estadístiques i informes (PDF, Excel) | **Completada (v0.11.0)** |
+| 10 | Aplicació Android: Capacitor, connectors natius i APK a GitHub Actions | **Completada (v0.13.0, 272 proves)** |
 
 ## 6. Què fa la Fase 1 (i què no)
 
@@ -241,6 +243,20 @@ Les còpies de seguretat i restauracions inclouen les quatre taules; les còpies
 
 **Esquema:** continua a v9. La fase no afegeix taules ni índexs; no cal migració i les còpies/intercanvis continuen sent compatibles. El mòdul és offline i respecta l'eliminació lògica excloent `deletedAt` no nul.
 
+## 14-bis. Fase 10: aplicació Android
+
+**Una sola app, dues implementacions a `platform/`:** cada fitxer de plataforma pregunta `isNative()` i fa servir el navegador o el connector de Capacitor. Les pantalles no saben on s'executen; només canvien els textos dels botons on la manera de fer és diferent («Fer una fotografia» / «Triar de la galeria», «Compartir l'informe»).
+- **Fitxers**: a Android no hi ha descàrregues. El fitxer s'escriu a la memòria cau de l'app (`@capacitor/filesystem`) i s'obre el menú «Compartir» (`@capacitor/share`, `FileProvider` de la plantilla). Les funcions de desar ara són asíncrones perquè la cancel·lació o la falta d'espai arribin a la pantalla.
+- **GPS**: `@capacitor/geolocation`, amb lectures cada segon per a la mitjana de `domain/gpsCapture.ts`.
+- **Càmera**: `@capacitor/camera`, amb la compressió comuna de `camera.ts`.
+- **Sistema**: «Enrere» i pantalla d'inici a `nativeShell.ts`, instal·lats a `main.tsx`.
+
+**Sense Service Worker a l'APK:** els fitxers ja són a l'APK i les actualitzacions arriben amb un APK nou. Un Service Worker podria servir una versió antiga desada a la memòria cau. El mode `android` de Vite treu el plugin PWA i substitueix el registre pel stub de la versió allotjada.
+
+**Signatura:** el repositori és públic, així que cap clau no és al codi. GitHub Actions fa servir el secret `ANDROID_DEBUG_KEYSTORE_BASE64` si existeix (clau estable: cada APK nou s'actualitza damunt de l'anterior i conserva les dades). Si no hi és, fa servir una clau temporal i ho avisa.
+
+**Límits explícits:** el QR depèn del `BarcodeDetector` del WebView (el lector natiu oficial requereix Capacitor 9). L'iPhone no s'inclou. La publicació a Google Play requereix una clau de publicació i un identificador de paquet definitiu.
+
 ## 15. Com executar-ho
 
 ```
@@ -249,4 +265,6 @@ npm run dev        # desenvolupament
 npm test           # proves
 npm run build      # comprova tipus + compila + genera el Service Worker
 npm run preview    # serveix la versió compilada (el mode sense connexió només funciona amb aquesta)
+npm run android:sync  # web de l'APK (dist-android) + cap sync android
+npm run android:apk   # APK de proves (cal JDK 21 i SDK d'Android)
 ```

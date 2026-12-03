@@ -4,3 +4,4 @@ dev-dist
 android/app/build
 *.local
 dist-embedded
+dist-android

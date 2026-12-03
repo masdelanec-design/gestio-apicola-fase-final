@@ -1,17 +1,27 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+// Fase 10: `vite build --mode android` (npm run build:android) genera la web de l'APK a dist-android, sense
+// Service Worker: dins de l'aplicació Android els fitxers ja són al dispositiu i les versions noves
+// arriben amb l'APK, així que un Service Worker només podria servir una versió antiga desada a la memòria cau.
+export default defineConfig(({ mode }) => {
+  const android = mode === 'android';
+  return {
   // Rutes relatives: l'app funciona des d'un subdirectori, des de fitxers locals i dins de Capacitor.
   base: './',
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
   },
+  resolve: android
+    ? { alias: { 'virtual:pwa-register/react': fileURLToPath(new URL('./src/embedded/pwa-register-stub.ts', import.meta.url)) } }
+    : undefined,
+  build: android ? { outDir: 'dist-android' } : undefined,
   plugins: [
     react(),
-    VitePWA({
+    !android && VitePWA({
       // 'prompt': mai no es recarrega l'app sola mentre algú està treballant en un formulari.
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -45,4 +55,5 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
+  };
 });

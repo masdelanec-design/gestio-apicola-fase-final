@@ -8,9 +8,12 @@ import { DeviceProvider } from './app/DeviceContext';
 import { StartupError } from './app/StartupError';
 import { ensureDeviceIdentity } from './data/meta';
 import { requestPersistentStorage } from './services/storageService';
+import { hideSplashScreen, installNativeShell } from './platform/nativeShell';
 
 async function bootstrap() {
   const root = createRoot(document.getElementById('root')!);
+  // Android (Fase 10): botó «Enrere» del sistema. Al navegador no fa res.
+  void installNativeShell().catch(() => undefined);
   try {
     const identity = await ensureDeviceIdentity();
     root.render(
@@ -22,6 +25,8 @@ async function bootstrap() {
     void requestPersistentStorage().catch(() => undefined);
   } catch (error) {
     root.render(<StartupError error={error} />);
+  } finally {
+    hideSplashScreen();
   }
 }
 

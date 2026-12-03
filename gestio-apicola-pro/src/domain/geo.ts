@@ -75,6 +75,16 @@ export function navigationUrl(point: GeoPoint): string {
   return `https://www.google.com/maps?q=${point.latitude},${point.longitude}`;
 }
 
+/**
+ * URI `geo:` (Fase 10): a Android obre l'aplicació de mapes o de navegació que triï l'usuari
+ * (Google Maps, Organic Maps, OsmAnd, Waze…) amb el punt marcat i el nom de l'apiari.
+ */
+export function geoUri(point: GeoPoint, label = ''): string {
+  const coords = `${point.latitude},${point.longitude}`;
+  const name = label.trim();
+  return `geo:${coords}?q=${coords}${name ? `(${encodeURIComponent(name)})` : ''}`;
+}
+
 /** Distància entre dues coordenades consecutives, per mostrar-la com a text curt. */
 export const formatKm = (km: number): string =>
   km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString('ca', { maximumFractionDigits: 1 })} km`;

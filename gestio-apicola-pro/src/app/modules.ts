@@ -19,8 +19,8 @@ export interface AppModule {
   primaryNav: boolean;
 }
 
-/** Última fase completada (9). Un mòdul és utilitzable quan `phase <= CURRENT_PHASE`. */
-export const CURRENT_PHASE = 9;
+/** Última fase completada (10: aplicació Android). Un mòdul és utilitzable quan `phase <= CURRENT_PHASE`. */
+export const CURRENT_PHASE = 10;
 export const isImplemented = (m: AppModule): boolean => m.phase <= CURRENT_PHASE;
 
 export const GROUP_LABELS: Record<ModuleGroup, string> = {

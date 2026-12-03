@@ -5,7 +5,7 @@ import { useCatalog } from '../../app/useCatalog';
 import { useCan } from '../../app/useSession';
 import { useFieldService } from '../../app/useFieldService';
 import { describeError } from '../../domain/errors';
-import { navigationUrl } from '../../domain/geo';
+import { navigationHref } from '../../platform/navigation';
 import { QUEEN_COLOR_LABELS, type UUID } from '../../domain/types';
 import { formatDay, plural } from '../../domain/text';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
@@ -95,7 +95,7 @@ export function ApiaryDetailPage() {
                   {apiary.latitude}, {apiary.longitude}{' '}
                   <Link to={`/mapa?apiari=${id}`}>Veure al mapa</Link>
                   {' '}
-                  <a href={navigationUrl({ latitude: apiary.latitude, longitude: apiary.longitude! })} target="_blank" rel="noreferrer">Navegar-hi</a>
+                  <a href={navigationHref({ latitude: apiary.latitude, longitude: apiary.longitude! }, apiary.name)} target="_blank" rel="noreferrer">Navegar-hi</a>
                 </>
               ) : (
                 <>
