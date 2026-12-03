@@ -69,7 +69,7 @@ export function ExchangePage() {
 
   const onCreateFile = () => run(async () => {
     const file = await exchange.createExchangeFile(kind, deviceId, password || undefined);
-    downloadBinaryFile(file.filename, file.bytes);
+    await downloadBinaryFile(file.filename, file.bytes);
     setNotice({
       kind: 'ok',
       text: `Fitxer creat: ${file.filename}. Porta ${describeCounts(file.manifest.counts)} i ${file.manifest.counts.changeLog} canvis d'historial. Passa'l a l'altre dispositiu.`,
@@ -143,7 +143,7 @@ export function ExchangePage() {
             <div className="actions">
               <button type="button" className="btn" onClick={onCreateFile} disabled={busy || !canDownload}>Crea el fitxer d'intercanvi</button>
             </div>
-            {!canDownload && <p className="status">La descàrrega de fitxers no està disponible en aquesta versió (versió allotjada o aplicació Android).</p>}
+            {!canDownload && <p className="status">La descàrrega de fitxers no està disponible en aquesta versió allotjada: feu servir l'app al navegador o l'aplicació Android.</p>}
           </>
         ) : (
           <p className="muted">Només el propietari o l'encarregat poden crear fitxers d'intercanvi i combinar-los amb aquest dispositiu.</p>

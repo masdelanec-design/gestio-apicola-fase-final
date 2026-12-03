@@ -2,6 +2,7 @@
  * Càmera i compressió d'imatges (Fase 8). Redueix cada fotografia amb un llenç (<canvas>):
  * màxim de 1.600 px de costat i JPEG al 85 % de qualitat, perquè la base de dades no creixi
  * sense control. És l'únic lloc que toca els elements d'imatge del navegador.
+ * A Android (Fase 10) les fotos es fan amb la càmera nativa (nativeCamera.ts) i passen per aquesta compressió.
  */
 
 export const PHOTO_MAX_EDGE = 1600;

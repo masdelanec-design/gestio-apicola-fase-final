@@ -1,4 +1,4 @@
-// Versió allotjada dins d'una pàgina publicada: no hi ha Service Worker, així que no hi ha avisos d'actualització.
+// Versió allotjada dins d'una pàgina publicada i aplicació Android (Fase 10): no hi ha Service Worker, així que no hi ha avisos d'actualització.
 const noop = () => undefined;
 
 export function useRegisterSW() {

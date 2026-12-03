@@ -1,0 +1,102 @@
+# Fase 10: APK de proves (debug) de Gestió Apícola Pro, compilat a GitHub.
+# L'APK queda als «Artifacts» de cada execució (pestanya Actions), durant 30 dies.
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['gestio-apicola-pro/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['gestio-apicola-pro/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Proves i APK de proves
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: gestio-apicola-pro
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gestio-apicola-pro/package-lock.json
+
+      - name: Dependències
+        run: npm ci
+
+      - name: Comprovació de tipus i proves
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Web de l'aplicació Android (sense Service Worker)
+        run: |
+          npm run build:android
+          test -f dist-android/index.html
+          if [ -e dist-android/sw.js ]; then echo "::error::dist-android no ha de tenir Service Worker"; exit 1; fi
+
+      - name: Copiar la web i els connectors al projecte Android
+        run: npx cap sync android
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # Opcional: amb el secret ANDROID_DEBUG_KEYSTORE_BASE64 (un debug.keystore en base64, contrasenya «android»
+      # i àlies «androiddebugkey»), tots els APK se signen amb la mateixa clau i cada APK nou s'instal·la damunt
+      # de l'anterior conservant les dades. Sense el secret, cada execució fa servir una clau nova.
+      - name: Clau de signatura de proves
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "SIGNING=estable (secret ANDROID_DEBUG_KEYSTORE_BASE64)" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sense el secret ANDROID_DEBUG_KEYSTORE_BASE64: aquest APK té una clau nova i no s'instal·larà damunt d'un APK d'una altra execució (caldria desinstal·lar, i es perdrien les dades del mòbil). Feu una còpia de seguretat abans."
+            echo "SIGNING=temporal (clau nova en aquesta execució)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar l'APK
+        working-directory: gestio-apicola-pro/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Nom de l'APK amb la versió
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NAME="gestio-apicola-pro-${VERSION}-proves.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          {
+            echo "### APK de proves: \`$NAME\`"
+            echo ""
+            echo "- Mida: $(du -h "$NAME" | cut -f1)"
+            echo "- Signatura: $SIGNING"
+            echo "- SHA-256: \`$(sha256sum "$NAME" | cut -d' ' -f1)\`"
+            echo ""
+            echo "Descarregueu-lo a **Artifacts**, més avall. Al mòbil: obriu el fitxer i permeteu «instal·lar aplicacions desconegudes»."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: gestio-apicola-pro/${{ steps.apk.outputs.name }}
+          if-no-files-found: error
+          retention-days: 30

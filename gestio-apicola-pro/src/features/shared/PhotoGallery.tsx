@@ -5,6 +5,7 @@ import { describeError } from '../../domain/errors';
 import type { Photo, PhotoKind, UUID } from '../../domain/types';
 import { formatDay, todayLocal } from '../../domain/text';
 import { compressImage } from '../../platform/camera';
+import { hasNativeCamera, pickNativePhoto } from '../../platform/nativeCamera';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
 import { Field } from '../../ui/Field';
 
@@ -21,13 +22,13 @@ export function PhotoGallery({ kind, targetId, canManage }: { kind: PhotoKind; t
   const [error, setError] = useState('');
   const [viewer, setViewer] = useState<Photo | null>(null);
 
-  const onFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  /** Obté la imatge (fitxer del navegador o càmera nativa), la comprimeix i la desa. */
+  const addFrom = (source: () => Promise<Blob | null>) => {
     setBusy(true); setError('');
     void (async () => {
       try {
+        const file = await source();
+        if (!file) return;
         const { blob, width, height } = await compressImage(file);
         await photos.addPhoto({ kind, targetId, capturedOn: todayLocal(), notes: '', blob, width, height });
       } catch (e) {
@@ -38,21 +39,36 @@ export function PhotoGallery({ kind, targetId, canManage }: { kind: PhotoKind; t
     })();
   };
 
+  const onFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) addFrom(async () => file);
+  };
+
   if (list === undefined) return <p className="muted" role="status">Carregant…</p>;
 
   return (
     <>
-      {canManage && (
+      {canManage && (hasNativeCamera() ? (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => addFrom(() => pickNativePhoto('camera'))} disabled={busy}>
+            {busy ? 'Processant…' : 'Fer una fotografia'}
+          </button>
+          <button type="button" className="btn btn--quiet" onClick={() => addFrom(() => pickNativePhoto('gallery'))} disabled={busy}>
+            Triar de la galeria
+          </button>
+        </div>
+      ) : (
         <div className="actions">
           <button type="button" className="btn" onClick={() => fileInput.current?.click()} disabled={busy}>
             {busy ? 'Processant…' : 'Afegir fotografia'}
           </button>
           <input ref={fileInput} type="file" accept="image/*" capture="environment" hidden aria-label="Triar una fotografia" onChange={onFile} />
         </div>
-      )}
+      ))}
       {error && <p className="form__alert" role="alert">{error}</p>}
       {list.length === 0 ? (
-        <p className="muted">{canManage ? 'Encara no hi ha fotografies. Afegiu-ne amb el botó «Afegir fotografia».' : 'Encara no hi ha fotografies.'}</p>
+        <p className="muted">{canManage ? 'Encara no hi ha fotografies. Afegiu-ne amb el botó «' + (hasNativeCamera() ? 'Fer una fotografia' : 'Afegir fotografia') + '».' : 'Encara no hi ha fotografies.'}</p>
       ) : (
         <ul className="photo-grid">
           {list.map((photo) => (
