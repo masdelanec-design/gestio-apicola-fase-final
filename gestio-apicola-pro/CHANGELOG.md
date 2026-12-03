@@ -5,8 +5,9 @@
 - **Trasllat de la reina** a un altre rusc o nucli des de l'edició (camp «Rusc o nucli»), amb la regla existent d'una sola reina activa per rusc.
 - **Historial d'activitat a la part superior de la fitxa del rusc** (just després de l'estat i la reina): línia temporal amb icona i etiqueta per tipus, data de realització, resum del registre i autoria; de més recent a més antiga; desplaçable i paginada. Nova secció «Població i fortalesa». Les revisions i incidències generals d'apiari continuen a l'apiari.
 - **Apiaris**: el llistat i la fitxa de cada apiari mostren, a més dels ruscos i nuclis, l'últim tractament (producte i data), l'última alimentació (tipus i data) i l'última visita (revisió general). Només lectura, sense canvis d'esquema.
+- **Ruscos**: el llistat indica, al costat de «Rusc · Finca» i la reina, si s'ha fet una divisió del rusc (o de quina divisió prové el nucli) i mostra les observacions del rusc.
 - Sense migració: camp no indexat, esquema v9. Les reines antigues sense color es llegeixen com a «sense color»; les còpies de la v0.11.0 es restauren igual.
-- Verificació: comprovació de tipus, **228 proves** (22 noves), compilació de producció i compilació embedded. Detall a `ACTUALITZACIO-0.12.0.md`.
+- Verificació: comprovació de tipus, **232 proves** (26 noves), compilació de producció i compilació embedded. Detall a `ACTUALITZACIO-0.12.0.md`.
 
 ## 0.11.0 — Fase 9: informes i estadístiques
 - Mòdul **Informes i estadístiques** (`/informes`): inventari actual (apiaris, ruscos, nuclis, estat de les colònies i força), activitat del període, producció per producte/unitat i apiari, comparativa anual, incidències per tipus i evolució mensual.

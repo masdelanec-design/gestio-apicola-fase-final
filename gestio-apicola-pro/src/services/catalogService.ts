@@ -13,6 +13,14 @@ export interface ApiarySummary { apiary: Apiary; hives: number; nuclei: number }
  * l'apiari on és ara el rusc (el model no guarda l'historial dels trasllats). `hives` compta els ruscos que van
  * rebre el mateix tractament o alimentació aquell dia (p. ex. quan s'aplica a tot l'apiari).
  */
+/**
+ * Divisions d'un rusc o nucli (v0.12.0), per al llistat de ruscos: les fetes a partir d'ell (origen) i la
+ * darrera de la qual ha rebut quadres (destí: nucli format per divisió o rusc reforçat).
+ */
+export interface HiveDivisions {
+  asSource: { count: number; lastOn: string; lastDestinationCode: string | null } | null;
+  asDestination: { performedOn: string; sourceCode: string | null } | null;
+}
 export interface ApiaryLatest {
   treatment: { product: string; target: Treatment['target']; appliedOn: string; hives: number } | null;
   feeding: { kind: Feeding['kind']; fedOn: string; amount: number; unit: Feeding['unit']; hives: number } | null;
@@ -170,6 +178,31 @@ export function createCatalogService(database: ApiariDatabase, ctx: WriteContext
       for (const i of inspections) {
         const e = entry(i.apiaryId as UUID);
         if (!e.inspection || i.inspectedAt > e.inspection.inspectedAt) e.inspection = { inspectedAt: i.inspectedAt, workPerformed: i.workPerformed };
+      }
+      return result;
+    },
+
+    /** Divisions de cada rusc o nucli (només lectura; exclou les divisions a la paperera). */
+    async divisionsByHive(): Promise<Map<UUID, HiveDivisions>> {
+      const [reproductions, hives] = await Promise.all([
+        database.reproductions.filter((r) => !r.deletedAt).toArray(),
+        database.hives.toArray(),
+      ]);
+      const codeOf = new Map(hives.map((h) => [h.id, h.code]));
+      const sorted = reproductions.sort((a, b) => b.performedOn.localeCompare(a.performedOn) || b.createdAt.localeCompare(a.createdAt));
+      const result = new Map<UUID, HiveDivisions>();
+      const entry = (hiveId: UUID) => {
+        let e = result.get(hiveId);
+        if (!e) { e = { asSource: null, asDestination: null }; result.set(hiveId, e); }
+        return e;
+      };
+      // Ordenades de més recent a més antiga: la primera que es troba és la darrera.
+      for (const r of sorted) {
+        const source = entry(r.sourceHiveId);
+        if (source.asSource) source.asSource.count += 1;
+        else source.asSource = { count: 1, lastOn: r.performedOn, lastDestinationCode: codeOf.get(r.destinationHiveId) ?? null };
+        const destination = entry(r.destinationHiveId);
+        if (!destination.asDestination) destination.asDestination = { performedOn: r.performedOn, sourceCode: codeOf.get(r.sourceHiveId) ?? null };
       }
       return result;
     },
