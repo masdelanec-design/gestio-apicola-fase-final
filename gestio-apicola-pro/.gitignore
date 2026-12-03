@@ -1,0 +1,6 @@
+node_modules
+dist
+dev-dist
+android/app/build
+*.local
+dist-embedded
