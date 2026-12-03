@@ -37,7 +37,34 @@ export function getCurrentPosition(options: PositionOptions = {}): Promise<GeoFi
         at: new Date(position.timestamp).toISOString(),
       }),
       (error) => reject(new Error(describeGeoError(error))),
-      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 30_000, ...options },
+      // maximumAge 0: mai una posició guardada d'abans (podria ser de xarxa i molt imprecisa).
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0, ...options },
     );
   });
+}
+
+/**
+ * Captura precisa (v0.12.0): demana lectures contínues d'alta precisió (GPS) i les passa una a una,
+ * sempre noves (`maximumAge: 0`). Retorna la funció per aturar-la. Els errors de temps esgotat entre
+ * lectures no aturen la captura (al camp, el senyal va i ve); la resta sí.
+ */
+export function watchPrecisePosition(
+  onSample: (fix: GeoFix) => void,
+  onError: (message: string) => void,
+): () => void {
+  if (!canUseGeolocation()) {
+    onError('Aquest dispositiu o navegador no ofereix la ubicació (GPS).');
+    return () => undefined;
+  }
+  const id = navigator.geolocation.watchPosition(
+    (position) => onSample({
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+      accuracy: position.coords.accuracy,
+      at: new Date(position.timestamp).toISOString(),
+    }),
+    (error) => { if (error.code !== error.TIMEOUT) onError(describeGeoError(error)); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
+  );
+  return () => navigator.geolocation.clearWatch(id);
 }

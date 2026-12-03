@@ -3,12 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useCatalog } from '../../app/useCatalog';
 import { useCan } from '../../app/useSession';
-import { describeError } from '../../domain/errors';
 import { formatCoordinate, parseCoordinate, todayLocal } from '../../domain/text';
-import { canUseGeolocation, getCurrentPosition } from '../../platform/geolocation';
 import { Field } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
 import { fieldErrorsFrom, summaryError } from '../shared/forms';
+import { CoordinatesPaste, GpsCapture, type CapturedLocation } from './GpsCapture';
 
 const FIELDS = ['name', 'latitude', 'longitude', 'manager', 'responsibleWorkerId', 'registeredOn', 'notes'];
 /** Valor especial del selector de responsable: conserva el text lliure antic, fora dels perfils. */
@@ -27,21 +26,14 @@ export function ApiaryFormPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [locating, setLocating] = useState(false);
   const [geoNote, setGeoNote] = useState('');
-  const [geoError, setGeoError] = useState('');
+  const [geoWarning, setGeoWarning] = useState('');
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-  /** Captura la ubicació amb el GPS del dispositiu i omple els dos camps (Fase 8). */
-  function onLocate() {
-    setLocating(true); setGeoNote(''); setGeoError('');
-    getCurrentPosition()
-      .then((fix) => {
-        setForm((f) => ({ ...f, latitude: String(fix.latitude), longitude: String(fix.longitude) }));
-        setGeoNote(`Ubicació capturada (precisió de ±${Math.round(fix.accuracy)} m). Comproveu-la i deseu.`);
-      })
-      .catch((e) => setGeoError(describeError(e)))
-      .finally(() => setLocating(false));
+  /** Omple latitud i longitud amb la captura precisa del GPS o amb coordenades d'una altra aplicació. */
+  function onLocation({ point, message, warning }: CapturedLocation) {
+    setForm((f) => ({ ...f, latitude: formatCoordinate(point.latitude), longitude: formatCoordinate(point.longitude) }));
+    setGeoNote(message); setGeoWarning(warning);
   }
 
   useEffect(() => {
@@ -109,15 +101,10 @@ export function ApiaryFormPage() {
             {(p) => <input {...p} value={form.longitude} onChange={(e) => set('longitude')(e.target.value)} inputMode="decimal" autoComplete="off" />}
           </Field>
         </div>
-        {canUseGeolocation() && (
-          <div className="actions">
-            <button type="button" className="btn btn--quiet" onClick={onLocate} disabled={locating || busy}>
-              {locating ? 'Cercant el GPS…' : 'Capturar la ubicació amb el GPS'}
-            </button>
-          </div>
-        )}
+        <GpsCapture onCaptured={onLocation} disabled={busy} />
+        <CoordinatesPaste onCaptured={onLocation} disabled={busy} />
         {geoNote && <p className="status status--ok" role="status">{geoNote}</p>}
-        {geoError && <p className="status status--error" role="alert">{geoError}</p>}
+        {geoWarning && <p className="status status--error" role="alert">{geoWarning}</p>}
         <Field label="Treballador responsable" error={errors.responsibleWorkerId} hint="Els perfils es defineixen al mòdul «Treballadors»; el nom del responsable s'omple amb el seu.">
           {(p) => (
             <select {...p} value={form.responsible} onChange={(e) => set('responsible')(e.target.value)}>

@@ -42,6 +42,21 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 - Al costat de «Rusc · Finca» (i de l'indicador de la reina), cada rusc o nucli indica les **divisions**: «Dividit el 15 d’abr. 2026 → N-1» (o «Dividit 2 vegades, l’última …») si se n'han fet a partir d'ell, i «Prové de la divisió de R-1 (15 d’abr. 2026)» si ha rebut una divisió. Les divisions a la paperera no compten. Servei `catalogService.divisionsByHive()` (només lectura, reactiu).
 - Les **observacions** del rusc es mostren a sota («Observacions: …»), retallades a dues línies; el text complet surt en passar-hi per sobre. Sense observacions no es mostra res.
 
+### 2.5 Ubicació de l'apiari: GPS més precís
+Una aplicació web no pot anar més enllà del xip GPS del mòbil, però sí que pot aprofitar-lo millor. Abans es feia **una sola lectura** i s'acceptava una posició guardada de fins a 30 s abans, que sovint era la ubicació aproximada per xarxa (wifi o antena), amb errors de centenars de metres.
+- **Captura precisa** (botó «Capturar la ubicació amb el GPS»): el GPS queda escoltant (`watchPosition`, alta precisió, `maximumAge: 0`, és a dir, sense posicions guardades). Es mostra **en directe** la precisió (±m, amb la qualitat excel·lent / bona / acceptable / baixa), les lectures rebudes i el temps.
+  - Les lectures molt pitjors que la millor obtinguda (per exemple, les de xarxa) **es descarten**. Amb la resta es calcula una **mitjana ponderada** (cada lectura pesa 1/precisió²).
+  - La captura acaba sola quan té **5 lectures a ±5 m o millor**, o als **90 s** amb la millor posició aconseguida. També es pot acabar abans («Fer servir aquesta ubicació») o cancel·lar-la sense tocar els camps.
+  - La precisió declarada és la de la millor lectura (estimació prudent). Si el resultat és pitjor de ±50 m, s'avisa que probablement és ubicació per xarxa i es recomana activar la «ubicació precisa» i sortir a cel obert.
+- **Coordenades d'una altra aplicació de GPS** («Enganxar coordenades d'una altra aplicació de GPS»): s'hi pot enganxar el que copien les aplicacions més habituals, i s'omplen la latitud i la longitud:
+  - enllaços de **Google Maps** (`@lat,lon`, `?q=`, `query=`, `ll=`, `daddr=`, `!3d…!4d…`);
+  - URI `geo:` (Organic Maps, OsmAnd, la funció «compartir ubicació» d'Android);
+  - graus, minuts i segons (`41°23'6.4"N 2°10'24.2"E`, amb N/S/E/W/O), graus i minuts decimals;
+  - parells decimals (`41.3851, 2.1734` o `41,3851; 2,1734`).
+  Si el text no es reconeix, s'avisa i no es toca res.
+- **Aplicacions recomanades per a la màxima precisió**: *GPS Status & Toolbox* (mostra els satèl·lits i la precisió real, i permet copiar les coordenades), *Organic Maps* o *OsmAnd* (funcionen sense connexió i comparteixen `geo:`), i *Google Maps* (mantenir premut el punt → copiar coordenades).
+- Sense dependències noves ni canvis d'esquema. Codi: `src/domain/gpsCapture.ts` (mitjana, qualitat i lectura de coordenades), `src/platform/geolocation.ts` (`watchPrecisePosition`) i `src/features/apiaries/GpsCapture.tsx`.
+
 ## 3. Esquema de dades i migració
 - **No cal migració ni canvi de versió de l'esquema**: `color` és un camp nou **no indexat** dins de la taula `queens`; Dexie no requereix canviar l'esquema (continua a v9).
 - **Compatibilitat amb dades antigues**: les reines guardades amb la v0.11.0 (o restaurades d'una còpia antiga) no tenen `color`. No es reescriuen: en llegir-les es tracten com a «sense color» (`normalizeQueenColor` / `withQueenColor`), i el component també és robust davant valors desconeguts. La validació accepta el camp absent i rebutja colors desconeguts.
@@ -49,11 +64,12 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 
 ## 4. Proves executades (resultats reals)
 - `npm run typecheck`: sense errors.
-- `npm test`: **41 fitxers, 232 proves superades** (206 de la v0.11.0 + 26 noves), sense avisos a la consola.
+- `npm test`: **43 fitxers, 253 proves superades** (206 de la v0.11.0 + 47 noves), sense avisos a la consola.
 - `npm run build`: correcte (PWA, 21 entrades precarregades). Avís existent de mida del fragment JS (> 500 kB), no bloquejant.
 - `npm run build:embedded`: correcte (`dist-embedded/index.html`).
 
 Proves noves:
+- `src/domain/gpsCapture.test.ts` i `src/features/apiaries/gpsCapture.ui.test.tsx`: mitjana ponderada i descart de lectures de xarxa, qualitat de la precisió, criteri de final; lectura de coordenades de Google Maps, `geo:`, graus-minuts-segons i decimals amb coma, i rebuig de textos no vàlids o fora de rang; a la interfície, GPS simulat (lectura de xarxa i després 5 lectures a ±4 m → acaba sola, omple els camps i es desa), final anticipat amb avís de precisió baixa, cancel·lació sense tocar els camps, límit de 90 s amb rellotge simulat, enganxar un enllaç i dispositiu sense GPS.
 - `src/services/hiveDivisions.test.ts` i `src/features/hives/hivesList.ui.test.tsx`: divisions com a origen (una i diverses) i com a destí (nucli nou i rusc existent), paperera exclosa, apostrofació de la data; observacions al llistat, buides no es mostren i s'actualitzen soles.
 - `src/services/apiaryLatest.test.ts` i `src/features/apiaries/apiaries.ui.test.tsx`: darrer tractament, alimentació i visita per apiari; tractament i alimentació de tot l'apiari (recompte de ruscos); sense barrejar apiaris; paperera exclosa; desempat per creació; trasllat del rusc; textos «Cap … registrat»; actualització automàtica del llistat; fitxa de l'apiari.
 - `src/features/hives/hiveDetail.ui.test.tsx` (interfície completa): reina blava → indicador a la fitxa, al llistat de ruscos i a l'apiari; canvi a groc a tots els llocs; trasllat a un altre rusc (desapareix de l'anterior i apareix al nou); substituïda → sense indicador; el mateix cicle amb un nucli (inclou contorn del blanc i reina morta); rusc sense reina; ordre de les seccions i historial amb les dades reals, sense activitats d'altres ruscos ni revisions d'apiari.
@@ -61,7 +77,7 @@ Proves noves:
 - `src/domain/history.test.ts`, `src/domain/validation.test.ts`, `src/services/catalogService.test.ts`, `src/data/backup.test.ts`: ordenació de l'activitat, normalització del color, validació, reina activa per rusc, color a l'historial i viatge del color dins la còpia (també des d'una còpia de la v0.11.0).
 - Regressió: la resta de la suite (CRUD d'apiaris, ruscos, nuclis i reines; revisions, incidències i alimentació d'apiari; divisions i trasllats; còpies, restauració, intercanvi; navegació i interfície) continua superada.
 
-Les proves s'executen amb IndexedDB simulada (`fake-indexeddb`) i jsdom. No s'ha fet una prova manual en un navegador o mòbil real des d'aquest entorn.
+Les proves s'executen amb IndexedDB simulada (`fake-indexeddb`), jsdom i un GPS simulat. No s'ha fet una prova manual en un navegador o mòbil real des d'aquest entorn (la precisió real depèn del mòbil i del lloc).
 
 ## 5. Problemes pendents i notes
 - **APK**: no s'ha generat. L'entorn no té Java ni l'SDK d'Android (i no té accés als servidors de Google per instal·lar-los). El projecte ja inclou `capacitor.config.ts`: `npm run build && npx cap add android && npx cap sync`, i després Android Studio/Gradle.
@@ -73,4 +89,5 @@ Les proves s'executen amb IndexedDB simulada (`fake-indexeddb`) i jsdom. No s'ha
   - `tar` 7.5.23 → 8.1.0 (alta; via `@capacitor/cli`), amb `overrides` a `package.json`. Capacitor només en fa servir `tar.extract({ file, cwd })`, que no canvia a la v8. Provat amb `npx cap add android` en una còpia temporal: la plantilla Android s'extreu i els fitxers web es copien correctament. **`tar` 8 requereix Node.js 22 o superior** per a les ordres de Capacitor (`npx cap …`).
   - `glob` 11.1.0 → 14.0.7 i `minimatch` 10.2.6 → 11.0.9 (moderades; via `vite-plugin-pwa` → `workbox-build`), amb `overrides`. Workbox només en fa servir `globSync(pattern, opcions)`. El service worker generat precarrega els mateixos 21 fitxers. Desapareix també l'avís «npm warn deprecated glob@11.1.0».
   - No s'ha fet servir `npm audit fix --force`, que hauria baixat `vite-plugin-pwa` a la 1.1.0.
+- **GPS a l'APK d'Android**: dins de Capacitor es fa servir la geolocalització del WebView, que demana el permís de la mateixa manera. Si calgués el GPS natiu (per exemple, en segon pla), s'hauria d'afegir el connector `@capacitor/geolocation`; no s'ha afegit per no incorporar dependències sense necessitat.
 - Avís de mida del fragment JS en compilar (ja existent).
