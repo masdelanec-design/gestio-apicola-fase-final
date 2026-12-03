@@ -1,0 +1,60 @@
+# GESTIÓ APÍCOLA PRO — VERSIÓ 0.12.0
+
+Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part superior de la fitxa del rusc.
+
+## 1. Anàlisi prèvia (noms reals del projecte)
+
+| Concepte del requeriment | Implementació real trobada |
+|---|---|
+| Rusc i nucli | Una sola entitat `Hive` (taula `hives`) amb `kind: 'hive' \| 'nucleus'`. La fitxa és `HiveDetailPage` (`/ruscos/:id`) per a tots dos; el llistat general és `HivesPage` (`/ruscos`, amb filtre «Tipus» per veure només nuclis) i la fitxa de l'apiari (`ApiaryDetailPage`) llista els ruscos i nuclis de l'apiari. |
+| Reina | `Queen` (taula `queens`) amb `hiveId`, `identifier`, `introducedOn`, `status: active \| superseded \| lost \| dead`, sense camp de color a la v0.11.0 (el color només s'escrivia en text lliure dins de l'identificador, p. ex. «Blau-26»). |
+| Vinculació reina ↔ rusc | `Queen.hiveId`. El repositori ja garanteix **una sola reina activa per rusc** (`checkWrite` a `data/repositories.ts`), i la comprovació d'integritat i la restauració de còpies ho tornen a verificar. |
+| Historial | Registre de canvis (`changeLog`) a cada escriptura del repositori, reconstruït per `buildHistory` (`domain/history.ts`). `catalogService.hiveHistory(id)` reunia els canvis del rusc i dels seus registres vinculats (reines, tractaments, alimentacions, divisions, fotografies). |
+| Revisions i incidències | `ApiaryInspection` i `ApiaryIncident`: **generals de l'apiari** des de l'esquema v5 (els antics registres de rusc es van convertir en registres d'apiari). No tenen `hiveId`. |
+| Alimentació d'apiari | `husbandry.createFeedingsForApiary` crea una alimentació per rusc actiu (comportament existent, no modificat). |
+| Tractaments | `Treatment.hiveId`, amb `appliedOn`. |
+| Divisions | `Reproduction` (`sourceHiveId` → `destinationHiveId`, `performedOn`). |
+
+## 2. Canvis implementats
+
+### 2.1 Color de la reina
+- Camp nou **`Queen.color: QueenColor`** (`'white' | 'yellow' | 'red' | 'green' | 'blue' | 'none'`), amb etiquetes en català (`QUEEN_COLOR_LABELS`). Es tria al formulari de registre i d'edició de «Gestió de reines» («Color de marcatge»).
+- Component nou **`QueenColorDot`**: cercle de color amb els valors hex reals (blanc `#FFFFFF`, groc `#FFFF00`, roig `#FF0000`, verd `#008000`, blau `#0000FF`), **contorn** (més marcat als colors clars), `role="img"` + `aria-label` i `title` «Reina de color …» i etiqueta textual: el color mai no és l'única informació.
+- L'indicador surt a: llistat general de ruscos/nuclis, llistat de ruscos i nuclis de la fitxa de l'apiari, fitxa del rusc o nucli («Estat i reina» i «Informació de la reina») i llistat de «Gestió de reines».
+- **Vinculació real**: totes les pantalles llegeixen la reina activa de la base de dades (`catalogService.getActiveQueen` / `activeQueensByHive`, consultes reactives amb `useLiveQuery`). Per això, el color apareix en registrar la reina, canvia a tot arreu en editar-lo, segueix la reina si es trasllada i desapareix si la reina deixa de ser activa (substituïda, perduda, morta) o s'envia a la paperera. Sense reina activa, no hi ha cap indicador («Sense reina activa»).
+- **Trasllat de la reina**: l'edició de la reina té el camp «Rusc o nucli». En canviar-lo, la reina passa al rusc/nucli triat; el repositori continua rebutjant el trasllat si el destí ja té una reina activa.
+- No es guarda cap color fora del registre de la reina: no hi ha duplicats ni colors «de la interfície».
+
+### 2.2 Historial d'activitat a la fitxa del rusc
+- Nou ordre de la fitxa: (1) identificació (capçalera i accions), (2) **Estat i reina** (estat, força i indicador de la reina), (3) **Historial d'activitat**, (4) Fitxa (dades generals), (5) Informació de la reina, (6) Població i fortalesa, (7) Fotografies. No s'ha eliminat cap dada ni cap opció de gestió.
+- Component nou **`ActivityTimeline`**: línia temporal amb icona i etiqueta per tipus (rusc, reina, tractament, alimentació, divisió, fotografia), data, descripció, resum del registre i autoria. Es pot desplaçar dins del seu requadre i carrega 50 elements cada vegada («Mostra'n més»).
+- Servei nou **`catalogService.hiveActivity(id)`**: fa servir el mateix historial del rusc (sense inventar ni duplicar esdeveniments) i hi afegeix la **data de realització** (`appliedOn`, `fedOn`, `introducedOn`, `performedOn`, `capturedOn`, `registeredOn`) i un resum (producte i dosi, tipus i quantitat, marcatge, color i estat de la reina, quadres de cria…). Ordena de més recent a més antiga per data de realització i, a igualtat de dia, per la marca temporal del registre (`buildActivity`, funció pura a `domain/history.ts`).
+- Missatge sense activitat: «Encara no hi ha activitats registrades.»
+- **Coherència rusc/nucli/apiari**: les revisions i incidències generals d'apiari no s'assignen a cap rusc; la fitxa del rusc ho indica i enllaça la fitxa de l'apiari, on es continuen consultant. Les divisions surten al rusc d'origen i al de destinació (és el mateix esdeveniment, una vegada a cada fitxa).
+
+## 3. Esquema de dades i migració
+- **No cal migració ni canvi de versió de l'esquema**: `color` és un camp nou **no indexat** dins de la taula `queens`; Dexie no requereix canviar l'esquema (continua a v9).
+- **Compatibilitat amb dades antigues**: les reines guardades amb la v0.11.0 (o restaurades d'una còpia antiga) no tenen `color`. No es reescriuen: en llegir-les es tracten com a «sense color» (`normalizeQueenColor` / `withQueenColor`), i el component també és robust davant valors desconeguts. La validació accepta el camp absent i rebutja colors desconeguts.
+- Les còpies de seguretat i els fitxers d'intercanvi inclouen el color sense cap canvi de format; les còpies de la v0.11.0 es restauren igual (provat).
+
+## 4. Proves executades (resultats reals)
+- `npm run typecheck`: sense errors.
+- `npm test`: **37 fitxers, 223 proves superades** (206 de la v0.11.0 + 17 noves), sense avisos a la consola.
+- `npm run build`: correcte (PWA, 21 entrades precarregades). Avís existent de mida del fragment JS (> 500 kB), no bloquejant.
+- `npm run build:embedded`: correcte (`dist-embedded/index.html`).
+
+Proves noves:
+- `src/features/hives/hiveDetail.ui.test.tsx` (interfície completa): reina blava → indicador a la fitxa, al llistat de ruscos i a l'apiari; canvi a groc a tots els llocs; trasllat a un altre rusc (desapareix de l'anterior i apareix al nou); substituïda → sense indicador; el mateix cicle amb un nucli (inclou contorn del blanc i reina morta); rusc sense reina; ordre de les seccions i historial amb les dades reals, sense activitats d'altres ruscos ni revisions d'apiari.
+- `src/services/hiveActivity.test.ts`: revisió i incidència (generals d'apiari, no apareixen al rusc), alimentació, tractament, registre i canvi de reina; ordre cronològic i desempat per marca temporal; cap activitat d'un altre rusc; edició (data i dosi actualitzades, canvi anotat) i eliminació (desapareix dels registres vigents i l'historial anota l'enviament a la paperera una sola vegada); **tancar i tornar a obrir la base de dades** conserva historial i colors; trasllat rusc → nucli; dues reines actives rebutjades; dades antigues sense color.
+- `src/domain/history.test.ts`, `src/domain/validation.test.ts`, `src/services/catalogService.test.ts`, `src/data/backup.test.ts`: ordenació de l'activitat, normalització del color, validació, reina activa per rusc, color a l'historial i viatge del color dins la còpia (també des d'una còpia de la v0.11.0).
+- Regressió: la resta de la suite (CRUD d'apiaris, ruscos, nuclis i reines; revisions, incidències i alimentació d'apiari; divisions i trasllats; còpies, restauració, intercanvi; navegació i interfície) continua superada.
+
+Les proves s'executen amb IndexedDB simulada (`fake-indexeddb`) i jsdom. No s'ha fet una prova manual en un navegador o mòbil real des d'aquest entorn.
+
+## 5. Problemes pendents i notes
+- **APK**: no s'ha generat. L'entorn no té Java ni l'SDK d'Android (i no té accés als servidors de Google per instal·lar-los). El projecte ja inclou `capacitor.config.ts`: `npm run build && npx cap add android && npx cap sync`, i després Android Studio/Gradle.
+- **Eliminar una activitat**: el registre va a la paperera (es pot restaurar) i deixa de constar com a vigent; l'historial, que és un registre d'auditoria, conserva l'alta i hi afegeix «Enviat a la paperera» (comportament existent del projecte, ara provat).
+- **Historial d'una reina traslladada**: els esdeveniments de la reina es mostren al rusc on es troba ara (el model no guarda l'historial temporal del vincle reina-rusc). El trasllat queda anotat a l'historial de la reina.
+- El model no té camps de cria i reserves per rusc (les revisions són d'apiari): la secció «Cria i reserves» no s'ha creat per no inventar dades.
+- `npm ci` informa de 6 vulnerabilitats en dependències de desenvolupament/compilació; no s'ha aplicat `npm audit fix --force` per no introduir canvis incompatibles.
+- Avís de mida del fragment JS en compilar (ja existent).

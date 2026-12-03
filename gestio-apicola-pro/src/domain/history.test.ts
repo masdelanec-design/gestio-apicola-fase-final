@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildHistory } from './history';
-import type { ChangeLogEntry } from './types';
+import { buildActivity, buildHistory, type ActivityDetail, type HistoryItem } from './history';
+import { normalizeQueenColor, type ChangeLogEntry } from './types';
 
 const names = { apiary: (id: string) => `A${id}`, hive: (id: string) => `H${id}` };
 let n = 0;
@@ -57,5 +57,38 @@ describe('buildHistory', () => {
     expect(byEntity('feeding')).toMatchObject({ subject: 'Alimentació del rusc H2', text: 'Creat' });
     expect(byEntity('harvest')).toMatchObject({ subject: 'Collita de l’apiari A9' });
     expect(byEntity('reproduction')).toMatchObject({ subject: 'Divisió del rusc H1', text: 'Creat' });
+  });
+});
+
+describe('buildActivity (v0.12.0)', () => {
+  const item = (over: Partial<HistoryItem>): HistoryItem => ({
+    id: 'x', at: '2026-12-01T10:00:00.000Z', entity: 'treatment', entityId: 't', operation: 'create',
+    subject: 'Tractament del rusc R-1', text: 'Creat', authorId: null, apiaryIds: [], ...over,
+  });
+
+  it('ordena per data de realització i, a igualtat de dia, per marca temporal; no afegeix ni treu elements', () => {
+    const items = [
+      item({ id: 'a', entityId: 't1', at: '2026-12-03T08:00:00.000Z' }),
+      item({ id: 'b', entity: 'feeding', entityId: 'f1', at: '2026-12-01T08:00:00.000Z' }),
+      item({ id: 'c', entityId: 't1', operation: 'update', text: 'Dosi: «5» → «6»', at: '2026-12-02T09:00:00.000Z' }),
+      item({ id: 'd', entity: 'feeding', entityId: 'f2', at: '2026-12-02T10:00:00.000Z' }),
+    ];
+    const details = new Map<string, ActivityDetail>([
+      ['treatment:t1', { performedOn: '2026-11-15', detail: 'Àcid oxàlic' }],
+      ['feeding:f1', { performedOn: '2026-11-24', detail: 'Xarop' }],
+      ['feeding:f2', { performedOn: '2026-11-24', detail: 'Fondant' }],
+    ]);
+    const result = buildActivity(items, details);
+    expect(result.map((i) => i.id)).toEqual(['c', 'd', 'b', 'a']);
+    // Les modificacions no hereten la data de realització ni el resum de l'alta.
+    expect(result[0]).toMatchObject({ performedOn: null, detail: '' });
+    expect(result.find((i) => i.id === 'a')).toMatchObject({ performedOn: '2026-11-15', detail: 'Àcid oxàlic' });
+    expect(result).toHaveLength(items.length);
+  });
+
+  it('normalitza el color de la reina dels registres antics', () => {
+    expect(normalizeQueenColor('blue')).toBe('blue');
+    expect(normalizeQueenColor(undefined)).toBe('none');
+    expect(normalizeQueenColor('purple')).toBe('none');
   });
 });

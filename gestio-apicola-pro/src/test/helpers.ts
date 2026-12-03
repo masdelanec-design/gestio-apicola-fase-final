@@ -25,7 +25,7 @@ export const hiveInput = (over: Partial<EditableFields<Hive>> = {}): EditableFie
 
 export const queenInput = (over: Partial<EditableFields<Queen>> = {}): EditableFields<Queen> => ({
   hiveId: '', identifier: '', introducedOn: '2026-04-10', origin: 'Cria pròpia', geneticLine: 'Buckfast',
-  layingQuality: 'good', status: 'active', notes: '', ...over,
+  layingQuality: 'good', status: 'active', notes: '', ...over, color: over.color ?? 'none',
 });
 
 export const treatmentInput = (over: Partial<EditableFields<Treatment>> = {}): EditableFields<Treatment> => ({

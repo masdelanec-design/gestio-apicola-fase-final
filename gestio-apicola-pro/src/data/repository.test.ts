@@ -116,7 +116,7 @@ describe('Repository', () => {
     const hive = await repos.hives.create(hiveInput({ code: 'R-REINA' }));
     const queenInput = {
       hiveId: hive.id, identifier: 'Blau-26', introducedOn: '2026-04-10', origin: 'Cria pròpia',
-      geneticLine: 'Buckfast', layingQuality: 'good' as const, status: 'active' as const, notes: '',
+      geneticLine: 'Buckfast', layingQuality: 'good' as const, status: 'active' as const, notes: '', color: 'none' as const,
     };
     const first = await repos.queens.create(queenInput);
     // El registre de canvis s'ordena per identificador, no per temps: es busca l'entrada per contingut.

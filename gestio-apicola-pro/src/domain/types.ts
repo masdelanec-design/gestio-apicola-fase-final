@@ -142,6 +142,36 @@ export interface ApiaryIncident extends BaseEntity {
 export type QueenStatus = 'active' | 'superseded' | 'lost' | 'dead';
 export type QueenLayingQuality = 'not_assessed' | 'excellent' | 'good' | 'poor';
 
+/**
+ * Color de marcatge de la reina segons l'any apícola (blanc, groc, vermell, verd, blau, cicle de 5 anys).
+ * `none` significa que la reina no té un color assignat: en aquest cas no es mostra cap indicador.
+ * És un camp additiu i no indexat: les reines antigues sense color es tracten com a `none`.
+ */
+export type QueenColor = 'white' | 'yellow' | 'red' | 'green' | 'blue' | 'none';
+export const QUEEN_COLORS: readonly QueenColor[] = ['white', 'yellow', 'red', 'green', 'blue', 'none'];
+export const QUEEN_COLOR_LABELS: Record<QueenColor, string> = {
+  white: 'Blanc',
+  yellow: 'Groc',
+  red: 'Roig',
+  green: 'Verd',
+  blue: 'Blau',
+  none: 'Sense color',
+};
+
+/**
+ * Color vàlid d'una reina: els registres guardats abans de la v0.12.0 (o restaurats de còpies antigues)
+ * no tenen el camp `color`; es llegeixen com a `none` (sense color) sense modificar-los.
+ */
+export function normalizeQueenColor(color: unknown): QueenColor {
+  return typeof color === 'string' && (QUEEN_COLORS as readonly string[]).includes(color) ? color as QueenColor : 'none';
+}
+
+/** La reina amb el color normalitzat (vegeu `normalizeQueenColor`). */
+export function withQueenColor<T extends { color?: unknown }>(queen: T): T & { color: QueenColor } {
+  return { ...queen, color: normalizeQueenColor(queen.color) };
+}
+
+
 /** Historial d'una reina associada a un rusc. Només pot haver-hi una reina activa per rusc. */
 export interface Queen extends BaseEntity {
   hiveId: UUID;
@@ -150,6 +180,8 @@ export interface Queen extends BaseEntity {
   origin: string;
   geneticLine: string;
   layingQuality: QueenLayingQuality;
+  /** Color de marcatge de la reina (vegeu `QueenColor`). */
+  color: QueenColor;
   status: QueenStatus;
   notes: string;
 }

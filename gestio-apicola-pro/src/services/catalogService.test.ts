@@ -105,6 +105,39 @@ describe('catalogService', () => {
     expect(texts).toEqual(['Traslladat de «Nord» a «Sud»', 'Força: Forta → Fluixa', 'Creat a l\'apiari «Nord»']);
   });
 
+  it('la reina activa s\'obté per rusc amb el seu color real i es manté al mapa de llistats', async () => {
+    const { catalog } = init();
+    const a = await catalog.createApiary(apiaryInput({ name: 'Nord' }));
+    const h = await catalog.createHive(hiveInput({ code: 'R-1', apiaryId: a.id }));
+    const blue = await catalog.createQueen(queenInput({ hiveId: h.id, identifier: 'Blau-26', color: 'blue' }));
+    // La reina activa retorna el color real del registre.
+    const active = await catalog.getActiveQueen(h.id);
+    expect(active?.id).toBe(blue.id);
+    expect(active?.color).toBe('blue');
+    // El mapa de llistats conté la reina del rusc amb el seu color.
+    const map = await catalog.activeQueensByHive();
+    expect(map.get(h.id)?.color).toBe('blue');
+    // En substituir-la, la reina activa passa a ser la nova i l'antiga ja no apareix.
+    await catalog.updateQueen(blue.id, { status: 'superseded' });
+    const yellow = await catalog.createQueen(queenInput({ hiveId: h.id, identifier: 'Groc-26', color: 'yellow' }));
+    const active2 = await catalog.getActiveQueen(h.id);
+    expect(active2?.id).toBe(yellow.id);
+    expect(active2?.color).toBe('yellow');
+    // Una reina a la paperera no es compta com a activa.
+    await catalog.removeQueen(yellow.id);
+    expect(await catalog.getActiveQueen(h.id)).toBeNull();
+  });
+
+  it('el color de la reina queda a l\'historial quan es canvia', async () => {
+    const { catalog } = init();
+    const a = await catalog.createApiary(apiaryInput({ name: 'Nord' }));
+    const h = await catalog.createHive(hiveInput({ code: 'R-1', apiaryId: a.id }));
+    const queen = await catalog.createQueen(queenInput({ hiveId: h.id, color: 'blue' }));
+    await catalog.updateQueen(queen.id, { color: 'yellow' });
+    const texts = (await catalog.hiveHistory(h.id)).map((i) => i.text);
+    expect(texts.some((t) => t.includes('Color: Blau → Groc'))).toBe(true);
+  });
+
   it('l\'historial d\'un rusc inclou reines, tractaments, alimentacions i divisions', async () => {
     const { database, catalog } = init();
     const husbandry = createHusbandryService(database, { deviceId: newUuid(), actorId: null });

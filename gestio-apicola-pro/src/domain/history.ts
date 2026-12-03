@@ -1,6 +1,7 @@
 import { KIND_LABELS, STATUS_LABELS, STRENGTH_LABELS } from './colony';
 import { PHOTO_KIND_LABELS } from './photos';
 import { WORKER_ROLE_LABELS, type WorkerRole } from './permissions';
+import { QUEEN_COLOR_LABELS, type QueenColor } from './types';
 import type { ChangeLogEntry, ChangeOperation, EntityName, ISODateTime, UUID } from './types';
 
 export interface HistoryNames {
@@ -66,7 +67,7 @@ const FIELD_LABELS: Record<EntityName, Record<string, string>> = {
   },
   queen: {
     hiveId: 'Rusc', identifier: 'Identificació', introducedOn: 'Data d’introducció', origin: 'Procedència',
-    geneticLine: 'Línia genètica', layingQuality: 'Qualitat de posta', status: 'Estat', notes: 'Observacions',
+    geneticLine: 'Línia genètica', layingQuality: 'Qualitat de posta', color: 'Color', status: 'Estat', notes: 'Observacions',
   },
   treatment: {
     hiveId: 'Rusc', product: 'Producte', target: 'Contra', method: 'Via d’aplicació', dose: 'Dosi',
@@ -113,6 +114,7 @@ function formatValue(field: string, value: unknown, names: HistoryNames, entity:
   if (field === 'status') return entity === 'queen'
     ? QUEEN_STATUS_LABELS[value as string] ?? String(value)
     : STATUS_LABELS[value as keyof typeof STATUS_LABELS] ?? String(value);
+  if (field === 'color') return QUEEN_COLOR_LABELS[value as QueenColor] ?? String(value);
   if (field === 'product') return HARVEST_PRODUCT_LABELS[value as string] ?? String(value);
   if (field === 'kind' && entity === 'photo') return PHOTO_KIND_LABELS[value as string] ?? String(value);
   return typeof value === 'string' ? `«${truncate(value)}»` : String(value);
@@ -171,4 +173,39 @@ export function buildHistory(entries: readonly ChangeLogEntry[], names: HistoryN
     }
   }
   return items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+// ---- v0.12.0: historial d'activitat a la fitxa del rusc ----
+
+/** Dades pròpies del registre d'una activitat: la data en què es va fer i un resum breu. */
+export interface ActivityDetail {
+  /** Data de realització (AAAA-MM-DD) segons el registre: aplicació, alimentació, introducció… */
+  performedOn: string | null;
+  /** Resum breu del registre (producte i dosi, quantitat, marcatge i color…). */
+  detail: string;
+}
+
+/** Element de la línia temporal d'activitat: l'esdeveniment de l'historial amb la data real de l'activitat. */
+export interface ActivityItem extends HistoryItem {
+  performedOn: string | null;
+  detail: string;
+}
+
+/**
+ * Combina l'historial (registre de canvis) amb les dades dels registres: l'alta d'una activitat porta la seua
+ * data de realització i un resum. Ordena de més recent a més antiga per data de realització (o pel dia del
+ * canvi, si l'esdeveniment no en té) i, a igualtat de dia, per la marca temporal del registre.
+ * No crea ni elimina cap esdeveniment: només afegeix informació als que ja hi ha.
+ */
+export function buildActivity(items: readonly HistoryItem[], details: ReadonlyMap<string, ActivityDetail>): ActivityItem[] {
+  const activity = items.map((item): ActivityItem => {
+    const info = item.operation === 'create' ? details.get(`${item.entity}:${item.entityId}`) : undefined;
+    return { ...item, performedOn: info?.performedOn ?? null, detail: info?.detail ?? '' };
+  });
+  const day = (item: ActivityItem) => item.performedOn ?? item.at.slice(0, 10);
+  return activity.sort((a, b) => {
+    const da = day(a); const dbb = day(b);
+    if (da !== dbb) return da < dbb ? 1 : -1;
+    return a.at < b.at ? 1 : a.at > b.at ? -1 : 0;
+  });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { validateApiary, validateFeeding, validateHarvest, validateHive, validateReproduction, validateTreatment } from './validation';
-import { makeApiary, makeFeeding, makeHarvest, makeHive, makeReproduction, makeTreatment } from '../test/factories';
+import { validateApiary, validateFeeding, validateHarvest, validateHive, validateQueen, validateReproduction, validateTreatment } from './validation';
+import { makeApiary, makeFeeding, makeHarvest, makeHive, makeQueen, makeReproduction, makeTreatment } from '../test/factories';
 
 const fields = (errors: { field: string }[]) => errors.map((e) => e.field);
 
@@ -76,5 +76,18 @@ describe('validació de les entitats de la Fase 5.2', () => {
     expect(fields(validateReproduction(makeReproduction({ sourceHiveId: hiveId, destinationHiveId: hiveId })))).toContain('destinationHiveId');
     expect(fields(validateReproduction(makeReproduction({ broodFrames: 2.5 })))).toContain('broodFrames');
     expect(fields(validateReproduction(makeReproduction({ destinationHiveId: 'no-uuid' })))).toContain('destinationHiveId');
+  });
+});
+
+describe('validateQueen', () => {
+  it('accepta una reina amb o sense color (compatibilitat amb dades antigues)', () => {
+    expect(validateQueen(makeQueen({ color: 'blue' }))).toEqual([]);
+    expect(validateQueen(makeQueen({ color: 'none' }))).toEqual([]);
+    expect(validateQueen({ ...makeQueen(), color: undefined })).toEqual([]);
+  });
+
+  it('rebutja un color de reina desconegut', () => {
+    expect(fields(validateQueen({ ...makeQueen(), color: 'magenta' } as never))).toContain('color');
+    expect(fields(validateQueen({ ...makeQueen(), color: 7 } as never))).toContain('color');
   });
 });

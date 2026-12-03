@@ -6,11 +6,12 @@ import { useCan } from '../../app/useSession';
 import { useFieldService } from '../../app/useFieldService';
 import { describeError } from '../../domain/errors';
 import { navigationUrl } from '../../domain/geo';
-import type { UUID } from '../../domain/types';
+import { QUEEN_COLOR_LABELS, type UUID } from '../../domain/types';
 import { formatDay, plural } from '../../domain/text';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
 import { HistoryList } from '../../ui/HistoryList';
 import { PageHeader } from '../../ui/PageHeader';
+import { QueenColorDot } from '../../ui/QueenColorDot';
 import { StrengthHex } from '../../ui/StrengthHex';
 import { KIND_LABELS, STRENGTH_LABELS } from '../../domain/colony';
 import { PhotoGallery } from '../shared/PhotoGallery';
@@ -29,6 +30,7 @@ export function ApiaryDetailPage() {
     return { apiary, rows };
   }, [id, catalog]);
   const history = useLiveQuery(() => catalog.apiaryHistory(id), [id, catalog]);
+  const queensByHive = useLiveQuery(() => catalog.activeQueensByHive(), [catalog]);
   const inspections = useLiveQuery(() => field.listInspections(id), [id, field]);
   const incidents = useLiveQuery(() => field.listIncidents({ apiaryId: id }), [id, field]);
   const workers = useLiveQuery(() => catalog.listWorkers({ includeInactive: true, includeDeleted: true }), [catalog]);
@@ -120,6 +122,10 @@ export function ApiaryDetailPage() {
                 <li key={hive.id}>
                   <Link to={`/ruscos/${hive.id}`} className="module-link">
                     <StrengthHex strength={hive.strength} size={32} />
+                    {queensByHive && (() => {
+                      const q = queensByHive.get(hive.id);
+                      return q && q.color !== 'none' ? <QueenColorDot color={q.color} label={QUEEN_COLOR_LABELS[q.color]} size={16} /> : null;
+                    })()}
                     <span className="module-link__text">{hive.code}<small>{KIND_LABELS[hive.kind]} · {STRENGTH_LABELS[hive.strength]}</small></span>
                   </Link>
                 </li>

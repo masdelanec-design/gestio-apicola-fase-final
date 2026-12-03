@@ -4,15 +4,21 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useCatalog } from '../../app/useCatalog';
 import { useCan } from '../../app/useSession';
 import { KIND_LABELS, STATUS_LABELS, STRENGTH_LABELS } from '../../domain/colony';
+import { QUEEN_STATUS_LABELS } from '../../domain/history';
 import { describeError } from '../../domain/errors';
-import type { UUID } from '../../domain/types';
+import { QUEEN_COLOR_LABELS, type QueenLayingQuality, type UUID } from '../../domain/types';
 import { formatDay } from '../../domain/text';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
 import { Field } from '../../ui/Field';
-import { HistoryList } from '../../ui/HistoryList';
+import { ActivityTimeline } from '../../ui/ActivityTimeline';
 import { PageHeader } from '../../ui/PageHeader';
+import { QueenColorDot } from '../../ui/QueenColorDot';
 import { StrengthHex } from '../../ui/StrengthHex';
 import { PhotoGallery } from '../shared/PhotoGallery';
+
+const QUEEN_QUALITY_LABELS: Record<QueenLayingQuality, string> = {
+  not_assessed: 'No avaluada', excellent: 'Excel·lent', good: 'Bona', poor: 'Dolenta',
+};
 
 export function HiveDetailPage() {
   const { id = '' } = useParams();
@@ -25,7 +31,8 @@ export function HiveDetailPage() {
     return { hive, apiary };
   }, [id, catalog]);
   const apiaries = useLiveQuery(() => catalog.listActiveApiaries(), [catalog]);
-  const history = useLiveQuery(() => catalog.hiveHistory(id), [id, catalog]);
+  const history = useLiveQuery(() => catalog.hiveActivity(id), [id, catalog]);
+  const queen = useLiveQuery(() => catalog.getActiveQueen(id), [id, catalog]);
   const workers = useLiveQuery(() => catalog.listWorkers({ includeInactive: true, includeDeleted: true }), [catalog]);
   const [panel, setPanel] = useState<'none' | 'move' | 'delete'>('none');
   const [destination, setDestination] = useState<string | null>(null);
@@ -109,11 +116,30 @@ export function HiveDetailPage() {
         </ConfirmPanel>
       )}
 
+      <section className="section" aria-labelledby="h-state">
+        <h2 id="h-state">Estat i reina</h2>
+        <dl className="panel facts">
+          <div><dt>Estat</dt><dd>{STATUS_LABELS[hive.status]}</dd></div>
+          <div><dt>Força</dt><dd className="with-hex"><StrengthHex strength={hive.strength} size={28} />{STRENGTH_LABELS[hive.strength]}</dd></div>
+          <div><dt>Reina</dt><dd>{queen ? <QueenColorDot color={queen.color} label={queen.color !== 'none' ? `${QUEEN_COLOR_LABELS[queen.color]} · ${queen.identifier || 'sense marcatge'}` : (queen.identifier || 'sense marcatge')} size={18} /> : 'Sense reina activa'}</dd></div>
+        </dl>
+      </section>
+
+      <section className="section" aria-labelledby="h-activity">
+        <h2 id="h-activity">Historial d'activitat</h2>
+        <p className="muted">
+          Activitat registrada en aquest rusc (reines, tractaments, alimentacions, divisions, canvis d'estat, trasllats i fotografies),
+          de més recent a més antiga. Les revisions, incidències i actuacions generals de l'apiari es consulten a
+          {apiary ? <> la fitxa de l'<Link to={`/apiaris/${apiary.id}`}>apiari {apiary.name}</Link></> : ' la fitxa de l\'apiari'}.
+        </p>
+        <div className="timeline-scroll" tabIndex={0} role="region" aria-label="Activitats del rusc (es pot desplaçar)">
+          <ActivityTimeline items={history} showSubject authorName={authorName} emptyMessage="Encara no hi ha activitats registrades." />
+        </div>
+      </section>
+
       <section className="section" aria-labelledby="h-info">
         <h2 id="h-info">Fitxa</h2>
         <dl className="panel facts">
-          <div><dt>Força</dt><dd className="with-hex"><StrengthHex strength={hive.strength} size={28} />{STRENGTH_LABELS[hive.strength]}</dd></div>
-          <div><dt>Estat</dt><dd>{STATUS_LABELS[hive.status]}</dd></div>
           <div><dt>Tipus</dt><dd>{KIND_LABELS[hive.kind]}</dd></div>
           <div><dt>Apiari</dt><dd>{apiary ? <Link to={`/apiaris/${apiary.id}`}>{apiary.name}</Link> : 'Sense apiari'}</dd></div>
           <div><dt>Origen</dt><dd>{hive.origin || '—'}</dd></div>
@@ -123,15 +149,38 @@ export function HiveDetailPage() {
         </dl>
       </section>
 
+      <section className="section" aria-labelledby="h-queen">
+        <h2 id="h-queen">Informació de la reina</h2>
+        {queen ? (
+          <dl className="panel facts">
+            <div><dt>Identificació</dt><dd>{queen.identifier || '—'}</dd></div>
+            <div><dt>Color</dt><dd>{queen.color !== 'none' ? <QueenColorDot color={queen.color} label={QUEEN_COLOR_LABELS[queen.color]} size={18} /> : 'Sense color'}</dd></div>
+            <div><dt>Estat</dt><dd>{QUEEN_STATUS_LABELS[queen.status]}</dd></div>
+            <div><dt>Introduïda</dt><dd>{formatDay(queen.introducedOn)}</dd></div>
+            <div><dt>Procedència</dt><dd>{queen.origin || '—'}</dd></div>
+            <div><dt>Línia genètica</dt><dd>{queen.geneticLine || '—'}</dd></div>
+            <div><dt>Qualitat de posta</dt><dd>{QUEEN_QUALITY_LABELS[queen.layingQuality]}</dd></div>
+            {queen.notes && <div><dt>Observacions</dt><dd className="prewrap">{queen.notes}</dd></div>}
+          </dl>
+        ) : (
+          <p className="muted">Aquest rusc no té cap reina activa registrada.</p>
+        )}
+        {!hive.deletedAt && (
+          <p className="actions"><Link to={`/reines?rusc=${id}`} className="btn btn--quiet">Gestió de reines</Link></p>
+        )}
+      </section>
+
+      <section className="section" aria-labelledby="h-strength">
+        <h2 id="h-strength">Població i fortalesa</h2>
+        <dl className="panel facts">
+          <div><dt>Força</dt><dd className="with-hex"><StrengthHex strength={hive.strength} size={28} />{STRENGTH_LABELS[hive.strength]}</dd></div>
+          <div><dt>Estat</dt><dd>{STATUS_LABELS[hive.status]}</dd></div>
+        </dl>
+      </section>
+
       <section className="section" aria-labelledby="h-photos">
         <h2 id="h-photos">Fotografies</h2>
         <PhotoGallery kind="hive" targetId={id} canManage={!hive.deletedAt && can('manage_inventory')} />
-      </section>
-
-      <section className="section" aria-labelledby="h-history">
-        <h2 id="h-history">Historial complet</h2>
-        <p className="muted">Canvis del rusc i esdeveniments de les seves reines, tractaments, alimentacions, divisions i fotografies.</p>
-        <HistoryList items={history} showSubject authorName={authorName} />
       </section>
     </>
   );

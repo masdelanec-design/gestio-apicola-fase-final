@@ -3,11 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCatalog } from '../../app/useCatalog';
 import { todayLocal, formatDay } from '../../domain/text';
-import type { Queen, QueenLayingQuality, QueenStatus } from '../../domain/types';
+import { QUEEN_COLOR_LABELS, QUEEN_COLORS, type Queen, type QueenColor, type QueenLayingQuality, type QueenStatus } from '../../domain/types';
 import { describeError } from '../../domain/errors';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
 import { Field } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
+import { QueenColorDot } from '../../ui/QueenColorDot';
 
 const STATUS_LABELS: Record<QueenStatus, string> = {
   active: 'Activa', superseded: 'Substituïda', lost: 'Perduda', dead: 'Morta',
@@ -22,12 +23,13 @@ interface QueenFormState {
   origin: string;
   geneticLine: string;
   layingQuality: QueenLayingQuality;
+  color: QueenColor;
   notes: string;
 }
 
 const emptyForm = (): QueenFormState => ({
   identifier: '', introducedOn: todayLocal(), origin: '', geneticLine: '',
-  layingQuality: 'not_assessed', notes: '',
+  layingQuality: 'not_assessed', color: 'none', notes: '',
 });
 
 export function QueensPage() {
@@ -38,7 +40,7 @@ export function QueensPage() {
   const queens = useLiveQuery(() => catalog.listQueens(selectedHiveId || undefined), [catalog, selectedHiveId]);
   const selectedHive = hives?.find(({ hive }) => hive.id === selectedHiveId)?.hive;
   const [form, setForm] = useState<QueenFormState>(emptyForm);
-  const [edit, setEdit] = useState<{ id: string; version: number; data: QueenFormState } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; version: number; hiveId: string; data: QueenFormState } | null>(null);
   const [deleting, setDeleting] = useState<Queen | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -55,6 +57,7 @@ export function QueensPage() {
         origin: form.origin,
         geneticLine: form.geneticLine,
         layingQuality: form.layingQuality,
+        color: form.color,
         status: 'active',
         notes: form.notes,
       });
@@ -80,9 +83,13 @@ export function QueensPage() {
     if (!edit) return;
     setBusy(true); setNotice(null);
     try {
-      await catalog.updateQueen(edit.id, { ...edit.data }, edit.version);
+      const original = queens?.find((queen) => queen.id === edit.id);
+      // Trasllat a un altre rusc o nucli (v0.12.0): només s'envia el rusc si ha canviat, i el repositori
+      // continua impedint que el rusc de destinació tinga dues reines actives.
+      const moved = !!original && original.hiveId !== edit.hiveId;
+      await catalog.updateQueen(edit.id, moved ? { ...edit.data, hiveId: edit.hiveId } : { ...edit.data }, edit.version);
       setEdit(null);
-      setNotice({ kind: 'ok', text: 'Reina actualitzada correctament.' });
+      setNotice({ kind: 'ok', text: moved ? 'Reina traslladada i actualitzada correctament.' : 'Reina actualitzada correctament.' });
     } catch (error) {
       setNotice({ kind: 'error', text: describeError(error) });
     } finally { setBusy(false); }
@@ -103,10 +110,10 @@ export function QueensPage() {
   const startEdit = (queen: Queen) => {
     setDeleting(null);
     setEdit({
-      id: queen.id, version: queen.version,
+      id: queen.id, version: queen.version, hiveId: queen.hiveId,
       data: {
         identifier: queen.identifier, introducedOn: queen.introducedOn, origin: queen.origin,
-        geneticLine: queen.geneticLine, layingQuality: queen.layingQuality, notes: queen.notes,
+        geneticLine: queen.geneticLine, layingQuality: queen.layingQuality, color: queen.color, notes: queen.notes,
       },
     });
   };
@@ -155,6 +162,13 @@ export function QueensPage() {
                 </select>
               )}
             </Field>
+            <Field label="Color de marcatge" hint="Color de l'any apícola assignat a la reina (blanc, groc, vermell, verd, blau)">
+              {(p) => (
+                <select {...p} value={form.color} onChange={(e) => setForm((f) => ({ ...f, color: e.target.value as QueenColor }))}>
+                  {QUEEN_COLORS.map((value) => <option key={value} value={value}>{QUEEN_COLOR_LABELS[value]}</option>)}
+                </select>
+              )}
+            </Field>
             <Field label="Observacions">
               {(p) => <textarea {...p} rows={3} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />}
             </Field>
@@ -170,6 +184,15 @@ export function QueensPage() {
         <section className="section" aria-labelledby="queen-edit">
           <h2 id="queen-edit">Editar la reina</h2>
           <form className="form" onSubmit={saveEdit}>
+            <Field label="Rusc o nucli" hint="Per traslladar la reina, tria el rusc o nucli on es troba ara">
+              {(p) => (
+                <select {...p} value={edit.hiveId} onChange={(e) => setEdit((current) => current && { ...current, hiveId: e.target.value })}>
+                  {hives?.filter(({ hive }) => !hive.deletedAt && (hive.status === 'active' || hive.id === edit.hiveId)).map(({ hive, apiaryName }) => (
+                    <option key={hive.id} value={hive.id}>{hive.code} · {apiaryName ?? 'Sense apiari'}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
             <Field label="Identificació / marcatge" hint="Número, color de l'any o codi identificatiu">
               {(p) => <input {...p} value={edit.data.identifier} onChange={(e) => setEdit((current) => current && { ...current, data: { ...current.data, identifier: e.target.value } })} autoComplete="off" />}
             </Field>
@@ -186,6 +209,13 @@ export function QueensPage() {
               {(p) => (
                 <select {...p} value={edit.data.layingQuality} onChange={(e) => setEdit((current) => current && { ...current, data: { ...current.data, layingQuality: e.target.value as QueenLayingQuality } })}>
                   {Object.entries(QUALITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field label="Color de marcatge" hint="Color de l'any apícola assignat a la reina (blanc, groc, vermell, verd, blau)">
+              {(p) => (
+                <select {...p} value={edit.data.color} onChange={(e) => setEdit((current) => current && { ...current, data: { ...current.data, color: e.target.value as QueenColor } })}>
+                  {QUEEN_COLORS.map((value) => <option key={value} value={value}>{QUEEN_COLOR_LABELS[value]}</option>)}
                 </select>
               )}
             </Field>
@@ -221,6 +251,7 @@ export function QueensPage() {
                       <div><strong>{hive?.code ?? 'Rusc desconegut'}</strong> · <span className="tag">{STATUS_LABELS[queen.status]}</span></div>
                       <div><span className="muted">Introduïda:</span> {formatDay(queen.introducedOn)}</div>
                       <div><span className="muted">Identificació:</span> {queen.identifier || '—'}</div>
+                      <div><span className="muted">Color:</span> {queen.color !== 'none' ? <QueenColorDot color={queen.color} label={QUEEN_COLOR_LABELS[queen.color]} /> : 'Sense color'}</div>
                       <div><span className="muted">Procedència:</span> {queen.origin || '—'}</div>
                       <div><span className="muted">Línia genètica:</span> {queen.geneticLine || '—'}</div>
                       <div><span className="muted">Posta:</span> {QUALITY_LABELS[queen.layingQuality]}</div>

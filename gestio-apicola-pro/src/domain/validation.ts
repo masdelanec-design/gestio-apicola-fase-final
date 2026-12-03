@@ -1,6 +1,7 @@
 import type { FieldError } from './errors';
 import { hasValidPayload } from './photos';
 import { WORKER_ROLES, type WorkerRole } from './permissions';
+import { QUEEN_COLORS } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = ['hive', 'nucleus'];
@@ -79,6 +80,10 @@ export function validateQueen(value: unknown): FieldError[] {
   if (typeof value.geneticLine !== 'string' || value.geneticLine.length > 120) errors.push({ field: 'geneticLine', message: 'La línia genètica no és vàlida (màxim 120 caràcters).' });
   if (!QUEEN_QUALITY.includes(value.layingQuality as string)) errors.push({ field: 'layingQuality', message: 'La qualitat de posta no és vàlida.' });
   if (!QUEEN_STATUSES.includes(value.status as string)) errors.push({ field: 'status', message: 'L’estat de la reina no és vàlid.' });
+  // El color és opcional en dades antigues (es tracten com a `none`); si hi és, ha de ser un valor conegut.
+  if (value.color !== undefined && value.color !== null && value.color !== '' && !(QUEEN_COLORS as readonly string[]).includes(value.color as string)) {
+    errors.push({ field: 'color', message: 'El color de la reina no és vàlid.' });
+  }
   if (typeof value.notes !== 'string' || value.notes.length > 5000) errors.push({ field: 'notes', message: 'Les observacions no són vàlides (màxim 5.000 caràcters).' });
   return errors;
 }

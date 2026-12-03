@@ -17,7 +17,7 @@ describe('còpia de seguretat', () => {
     const { hive, apiary } = await seed(a.repos);
     await a.repos.queens.create({
       hiveId: hive.id, identifier: 'Blau-26', introducedOn: '2026-04-10', origin: 'Cria pròpia',
-      geneticLine: 'Buckfast', layingQuality: 'good', status: 'active', notes: '',
+      geneticLine: 'Buckfast', layingQuality: 'good', status: 'active', notes: '', color: 'none',
     });
     await a.repos.treatments.create(treatmentInput({ hiveId: hive.id }));
     await a.repos.harvests.create(harvestInput({ apiaryId: apiary.id }));
@@ -31,6 +31,28 @@ describe('còpia de seguretat', () => {
     await restoreBackup(b, parsed);
     expect(await readData(b)).toEqual(await readData(a.database));
     expect((await b.apiaries.toArray())[0]).toMatchObject({ responsibleWorkerId: treballador.id, manager: 'Marc Puig' });
+  });
+
+  it('v0.12.0: el color de la reina viatja dins la còpia i una còpia de la v0.11.0 (sense color) es restaura igual', async () => {
+    const a = track(setup());
+    const { hive } = await seed(a.repos);
+    await a.repos.queens.create({
+      hiveId: hive.id, identifier: 'Blau-26', introducedOn: '2026-04-10', origin: 'Cria pròpia',
+      geneticLine: 'Buckfast', layingQuality: 'good', status: 'active', notes: '', color: 'blue',
+    });
+    const backup = await createBackup(a.database, info);
+    const b = newTestDb(); created.push(b);
+    await restoreBackup(b, await parseBackup(JSON.stringify(backup), a.database.verno));
+    expect((await b.queens.toArray())[0]).toMatchObject({ identifier: 'Blau-26', color: 'blue' });
+
+    // Còpia feta amb la v0.11.0: les reines no porten el camp `color`.
+    const oldData = { ...backup.data, queens: (backup.data.queens as Record<string, unknown>[]).map(({ color: _color, ...rest }) => rest) };
+    const file = await makeBackupFile(oldData as unknown as BackupData, { ...info, appVersion: '0.11.0', schemaVersion: a.database.verno });
+    const c = newTestDb(); created.push(c);
+    await restoreBackup(c, await parseBackup(JSON.stringify(file), a.database.verno));
+    const restored = (await c.queens.toArray())[0];
+    expect(restored.identifier).toBe('Blau-26');
+    expect(restored.color).toBeUndefined(); // no es modifica la dada; la lectura la tracta com a «sense color»
   });
 
   it('una fotografia viatja dins la còpia i torna com a Blob exactament igual (Fase 8)', async () => {

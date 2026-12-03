@@ -2,8 +2,9 @@ import Dexie from 'dexie';
 import type { ApiariDatabase } from '../data/db';
 import { createRepositories } from '../data/repositories';
 import type { EditableFields, WriteContext } from '../data/repository';
-import { buildHistory, type HistoryItem, FEEDING_KIND_LABELS, TREATMENT_TARGET_LABELS, TREATMENT_METHOD_LABELS } from '../domain/history';
+import { buildActivity, buildHistory, type ActivityDetail, type ActivityItem, type HistoryItem, QUEEN_STATUS_LABELS, FEEDING_KIND_LABELS, TREATMENT_TARGET_LABELS, TREATMENT_METHOD_LABELS } from '../domain/history';
 import { fold, naturalCompare } from '../domain/text';
+import { QUEEN_COLOR_LABELS, normalizeQueenColor, withQueenColor } from '../domain/types';
 import type { Apiary, ChangeLogEntry, EntityName, Feeding, Harvest, Hive, Queen, Reproduction, Treatment, UUID, Worker } from '../domain/types';
 
 export interface ApiarySummary { apiary: Apiary; hives: number; nuclei: number }
@@ -64,18 +65,56 @@ export function createCatalogService(database: ApiariDatabase, ctx: WriteContext
     return database.changeLog.where('[entity+entityId]').anyOf(keys).toArray();
   };
 
+  /**
+   * Historial complet d'un rusc: els seus propis canvis i els esdeveniments de les seues reines,
+   * tractaments, alimentacions, divisions i fotografies.
+   */
+  const hiveHistoryOf = async (id: UUID): Promise<HistoryItem[]> => {
+    const [own, queenIds, treatmentIds, feedingIds, reproductionIds, photoIds] = await Promise.all([
+      entriesOf('hive', id),
+      database.queens.where('hiveId').equals(id).primaryKeys(),
+      database.treatments.where('hiveId').equals(id).primaryKeys(),
+      database.feedings.where('hiveId').equals(id).primaryKeys(),
+      database.reproductions.filter((r) => r.sourceHiveId === id || r.destinationHiveId === id).primaryKeys(),
+      database.photos.where('targetId').equals(id).primaryKeys(),
+    ]);
+    const related = await Promise.all([
+      entriesOfMany('queen', queenIds),
+      entriesOfMany('treatment', treatmentIds),
+      entriesOfMany('feeding', feedingIds),
+      entriesOfMany('reproduction', reproductionIds),
+      entriesOfMany('photo', photoIds),
+    ]);
+    return buildHistory([...own, ...related.flat()], await historyNames());
+  };
+
   return {
     // ----- Consultes -----
     getApiary: (id: UUID) => repos.apiaries.get(id),
     getHive: (id: UUID) => repos.hives.get(id),
-    getQueen: (id: UUID) => repos.queens.get(id),
+    getQueen: async (id: UUID) => { const q = await repos.queens.get(id); return q ? withQueenColor(q) : q; },
     listActiveApiaries: activeApiaries,
 
     async listQueens(hiveId?: UUID): Promise<Queen[]> {
       const rows = hiveId
         ? await database.queens.where('hiveId').equals(hiveId).filter((q) => !q.deletedAt).toArray()
         : await repos.queens.list();
-      return rows.sort((a, b) => b.introducedOn.localeCompare(a.introducedOn) || b.createdAt.localeCompare(a.createdAt));
+      return rows.map(withQueenColor).sort((a, b) => b.introducedOn.localeCompare(a.introducedOn) || b.createdAt.localeCompare(a.createdAt));
+    },
+
+    /** Reina activa (no esborrada) d'un rusc o nucli, si n'hi ha; `null` si no en té. */
+    async getActiveQueen(hiveId: UUID): Promise<Queen | null> {
+      const queen = await database.queens
+        .where('hiveId').equals(hiveId)
+        .filter((q) => !q.deletedAt && q.status === 'active')
+        .first();
+      return queen ? withQueenColor(queen) : null;
+    },
+
+    /** Mapa rusc/nucli → reina activa, per mostrar el color de la reina als llistats sense consultes per fila. */
+    async activeQueensByHive(): Promise<Map<UUID, Queen>> {
+      const queens = await database.queens.filter((q) => !q.deletedAt && q.status === 'active').toArray();
+      return new Map(queens.map((q) => [q.hiveId, withQueenColor(q)]));
     },
 
     async listApiaries(): Promise<ApiarySummary[]> {
@@ -189,23 +228,46 @@ export function createCatalogService(database: ApiariDatabase, ctx: WriteContext
      * Historial complet d'un rusc: els seus propis canvis i els esdeveniments de les seues reines,
      * tractaments, alimentacions, divisions i fotografies.
      */
-    async hiveHistory(id: UUID): Promise<HistoryItem[]> {
-      const [own, queenIds, treatmentIds, feedingIds, reproductionIds, photoIds] = await Promise.all([
-        entriesOf('hive', id),
-        database.queens.where('hiveId').equals(id).primaryKeys(),
-        database.treatments.where('hiveId').equals(id).primaryKeys(),
-        database.feedings.where('hiveId').equals(id).primaryKeys(),
-        database.reproductions.filter((r) => r.sourceHiveId === id || r.destinationHiveId === id).primaryKeys(),
-        database.photos.where('targetId').equals(id).primaryKeys(),
+    hiveHistory: (id: UUID): Promise<HistoryItem[]> => hiveHistoryOf(id),
+
+    /**
+     * Línia temporal d'activitat de la fitxa del rusc (v0.12.0): el mateix historial del rusc, sense afegir
+     * ni inventar cap esdeveniment, amb la data de realització i un resum de cada alta. Les revisions i
+     * incidències generals d'apiari no hi apareixen: pertanyen a l'apiari, no a cap rusc concret.
+     */
+    async hiveActivity(id: UUID): Promise<ActivityItem[]> {
+      const items = await hiveHistoryOf(id);
+      const idsOf = (entity: EntityName) => [...new Set(items.filter((i) => i.entity === entity && i.operation === 'create').map((i) => i.entityId))];
+      const [hives, queens, treatments, feedings, reproductions, photos] = await Promise.all([
+        database.hives.bulkGet(idsOf('hive')),
+        database.queens.bulkGet(idsOf('queen')),
+        database.treatments.bulkGet(idsOf('treatment')),
+        database.feedings.bulkGet(idsOf('feeding')),
+        database.reproductions.bulkGet(idsOf('reproduction')),
+        database.photos.bulkGet(idsOf('photo')),
       ]);
-      const related = await Promise.all([
-        entriesOfMany('queen', queenIds),
-        entriesOfMany('treatment', treatmentIds),
-        entriesOfMany('feeding', feedingIds),
-        entriesOfMany('reproduction', reproductionIds),
-        entriesOfMany('photo', photoIds),
+      const details = new Map<string, ActivityDetail>();
+      const put = (entity: EntityName, recordId: UUID, performedOn: string | null, parts: (string | null | undefined | false)[]) =>
+        details.set(`${entity}:${recordId}`, { performedOn, detail: parts.filter((p): p is string => !!p && p.trim() !== '').join(' · ') });
+      for (const h of hives) if (h) put('hive', h.id, h.registeredOn || null, [h.origin]);
+      for (const q of queens) if (q) put('queen', q.id, q.introducedOn || null, [
+        q.identifier ? `Marcatge ${q.identifier}` : 'Sense marcatge',
+        normalizeQueenColor(q.color) !== 'none' ? `Color ${QUEEN_COLOR_LABELS[normalizeQueenColor(q.color)].toLowerCase()}` : null,
+        `Estat: ${QUEEN_STATUS_LABELS[q.status] ?? q.status}`,
       ]);
-      return buildHistory([...own, ...related.flat()], await historyNames());
+      for (const t of treatments) if (t) put('treatment', t.id, t.appliedOn || null, [
+        t.product, TREATMENT_TARGET_LABELS[t.target], t.dose,
+        t.completedOn ? `Finalitzat el ${t.completedOn}` : null,
+      ]);
+      for (const f of feedings) if (f) put('feeding', f.id, f.fedOn || null, [
+        FEEDING_KIND_LABELS[f.kind], `${f.amount} ${f.unit}`, f.notes,
+      ]);
+      for (const r of reproductions) if (r) put('reproduction', r.id, r.performedOn || null, [
+        r.sourceHiveId === id ? 'Divisió d\'aquest rusc' : 'Formació a partir d\'una divisió',
+        `${r.broodFrames} quadres de cria`, r.queenNote,
+      ]);
+      for (const ph of photos) if (ph) put('photo', ph.id, ph.capturedOn || null, [ph.notes]);
+      return buildActivity(items, details);
     },
 
     /** Activitat d'un apiari: els seus propis canvis, els dels ruscos que hi han passat i les seves fotografies. */

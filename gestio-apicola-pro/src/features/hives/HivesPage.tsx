@@ -4,10 +4,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCatalog } from '../../app/useCatalog';
 import { useCan } from '../../app/useSession';
 import { KIND_LABELS, STATUS_LABELS, STRENGTH_LABELS, STRENGTH_ORDER } from '../../domain/colony';
+import { QUEEN_COLOR_LABELS } from '../../domain/types';
 import { fold, plural } from '../../domain/text';
 import { isQrScannerSupported } from '../../platform/scanner';
 import { Field } from '../../ui/Field';
 import { PageHeader } from '../../ui/PageHeader';
+import { QueenColorDot } from '../../ui/QueenColorDot';
 import { StrengthHex } from '../../ui/StrengthHex';
 import { QrScanPanel } from './QrScanPanel';
 
@@ -20,6 +22,7 @@ export function HivesPage() {
   const [params] = useSearchParams();
   const rows = useLiveQuery(() => catalog.listHives(), [catalog]);
   const apiaries = useLiveQuery(() => catalog.listActiveApiaries(), [catalog]);
+  const queensByHive = useLiveQuery(() => catalog.activeQueensByHive(), [catalog]);
   const [filters, setFilters] = useState({ q: '', apiary: params.get('apiari') ?? '', kind: '', strength: '', status: 'active' });
   const [page, setPage] = useState(0);
   const [scanning, setScanning] = useState(false);
@@ -109,6 +112,10 @@ export function HivesPage() {
               <li key={hive.id}>
                 <Link to={`/ruscos/${hive.id}`} className="module-link">
                   <StrengthHex strength={hive.strength} size={32} />
+                  {queensByHive && (() => {
+                    const q = queensByHive.get(hive.id);
+                    return q && q.color !== 'none' ? <QueenColorDot color={q.color} label={QUEEN_COLOR_LABELS[q.color]} size={16} /> : null;
+                  })()}
                   <span className="module-link__text">
                     {hive.code}
                     <small>{KIND_LABELS[hive.kind]} · {apiaryName ?? 'Sense apiari'}{hive.status !== 'active' ? ` · ${STATUS_LABELS[hive.status]}` : ''}</small>

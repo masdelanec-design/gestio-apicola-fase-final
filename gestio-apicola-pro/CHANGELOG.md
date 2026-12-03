@@ -1,5 +1,12 @@
 # Canvis
 
+## 0.12.0 — Color de la reina i historial d'activitat del rusc
+- **Color de la reina** (`Queen.color`: blanc, groc, roig, verd, blau o sense color) triat al registre i a l'edició de la reina. Indicador circular amb contorn, etiqueta i atribut accessible als llistats de ruscos i nuclis, a la fitxa de l'apiari, a la fitxa del rusc/nucli i a «Gestió de reines». Sempre llegit de la reina activa a la base de dades: apareix, canvia, segueix els trasllats i desapareix quan la reina deixa de ser activa.
+- **Trasllat de la reina** a un altre rusc o nucli des de l'edició (camp «Rusc o nucli»), amb la regla existent d'una sola reina activa per rusc.
+- **Historial d'activitat a la part superior de la fitxa del rusc** (just després de l'estat i la reina): línia temporal amb icona i etiqueta per tipus, data de realització, resum del registre i autoria; de més recent a més antiga; desplaçable i paginada. Nova secció «Població i fortalesa». Les revisions i incidències generals d'apiari continuen a l'apiari.
+- Sense migració: camp no indexat, esquema v9. Les reines antigues sense color es llegeixen com a «sense color»; les còpies de la v0.11.0 es restauren igual.
+- Verificació: comprovació de tipus, **223 proves** (17 noves), compilació de producció i compilació embedded. Detall a `ACTUALITZACIO-0.12.0.md`.
+
 ## 0.11.0 — Fase 9: informes i estadístiques
 - Mòdul **Informes i estadístiques** (`/informes`): inventari actual (apiaris, ruscos, nuclis, estat de les colònies i força), activitat del període, producció per producte/unitat i apiari, comparativa anual, incidències per tipus i evolució mensual.
 - Filtres combinables per dates, apiari, treballador i activitat; el detall mostra data, tipus d'activitat, apiari, descripció, quantitat i autoria. Les dades s'actualitzen automàticament quan canvia IndexedDB.

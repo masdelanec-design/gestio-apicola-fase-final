@@ -2,6 +2,8 @@
 
 Gestió apícola professional, offline-first.
 
+**Versió 0.12.0:** color de la reina visible a ruscos i nuclis (vinculat a la reina activa) i historial d'activitat a la part superior de la fitxa del rusc.
+
 **Versió 0.11.0 — Fase 9:** informes i estadístiques offline amb filtres per dates, apiari, treballador i activitat; resums d'inventari, força, sanitat, alimentació, collites i divisions; exportació CSV i Excel (.xlsx), i impressió a PDF.
 
 **Versió 0.10.0 — Fase 8:** mapa dels apiaris fora de línia, ubicació amb GPS, fotografies comprimides enllaçades a apiaris i ruscos (viatgen a còpies i intercanvis) i lectura del codi QR del rusc amb la càmera.

@@ -40,7 +40,7 @@ export const makeReproduction = (over: Partial<Reproduction> = {}): Reproduction
 
 export const makeQueen = (over: Partial<Queen> = {}): Queen => ({
   ...base(), hiveId: newUuid(), identifier: '', introducedOn: '2026-04-10', origin: '', geneticLine: '',
-  layingQuality: 'not_assessed', status: 'active', notes: '', ...over,
+  layingQuality: 'not_assessed', color: 'none', status: 'active', notes: '', ...over,
 });
 
 export const makeWorker = (over: Partial<Worker> = {}): Worker => ({

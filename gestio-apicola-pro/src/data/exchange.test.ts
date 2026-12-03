@@ -23,7 +23,7 @@ describe('intercanvi complet (Fase 7)', () => {
   it('un fitxer complet porta un dispositiu buit a tenir exactament les mateixes dades', async () => {
     const a = track(setup());
     const { hive, apiary } = await seed(a.repos);
-    await a.repos.queens.create({ hiveId: hive.id, identifier: 'Blau-26', introducedOn: '2026-04-10', origin: 'Cria pròpia', geneticLine: 'Buckfast', layingQuality: 'good', status: 'active', notes: '' });
+    await a.repos.queens.create({ hiveId: hive.id, identifier: 'Blau-26', introducedOn: '2026-04-10', origin: 'Cria pròpia', geneticLine: 'Buckfast', layingQuality: 'good', status: 'active', notes: '', color: 'none' });
     const marc = await a.repos.workers.create({ name: 'Marc Puig', phone: '600123456', role: 'manager', active: true, notes: '' });
     await a.repos.apiaries.update(apiary.id, { responsibleWorkerId: marc.id, manager: marc.name });
     await createFieldService(a.database, { deviceId: info.deviceId, actorId: null }).addInspection({
