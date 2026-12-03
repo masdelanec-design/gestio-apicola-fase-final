@@ -15,6 +15,7 @@ import { QueenColorDot } from '../../ui/QueenColorDot';
 import { StrengthHex } from '../../ui/StrengthHex';
 import { KIND_LABELS, STRENGTH_LABELS } from '../../domain/colony';
 import { PhotoGallery } from '../shared/PhotoGallery';
+import { apiaryLatestTexts } from './apiaryLatest';
 
 const PREVIEW = 10;
 
@@ -32,6 +33,7 @@ export function ApiaryDetailPage() {
   const history = useLiveQuery(() => catalog.apiaryHistory(id), [id, catalog]);
   const queensByHive = useLiveQuery(() => catalog.activeQueensByHive(), [catalog]);
   const inspections = useLiveQuery(() => field.listInspections(id), [id, field]);
+  const latest = useLiveQuery(() => catalog.latestActivityByApiary(), [catalog]);
   const incidents = useLiveQuery(() => field.listIncidents({ apiaryId: id }), [id, field]);
   const workers = useLiveQuery(() => catalog.listWorkers({ includeInactive: true, includeDeleted: true }), [catalog]);
   const [confirming, setConfirming] = useState(false);
@@ -104,6 +106,16 @@ export function ApiaryDetailPage() {
           </div>
           <div><dt>Responsable</dt><dd>{responsible || '—'}</dd></div>
           <div><dt>Data d'alta</dt><dd>{formatDay(apiary.registeredOn)}</dd></div>
+          {latest && (() => {
+            const last = apiaryLatestTexts(latest.get(id));
+            return (
+              <>
+                <div><dt>Últim tractament</dt><dd>{last.treatment}</dd></div>
+                <div><dt>Última alimentació</dt><dd>{last.feeding}</dd></div>
+                <div><dt>Última visita</dt><dd>{last.inspection}</dd></div>
+              </>
+            );
+          })()}
           <div><dt>Observacions</dt><dd className="prewrap">{apiary.notes || '—'}</dd></div>
         </dl>
       </section>

@@ -114,6 +114,8 @@ button { font: inherit; }
 .module-link:hover { background: var(--bg); }
 .module-link__text { flex: 1; font-weight: 700; }
 .module-link small { display: block; font-weight: 400; color: var(--muted); }
+.apiary-latest { display: grid; gap: .05rem; margin-top: .3rem; }
+.apiary-latest__label { font-weight: 700; color: var(--ink); }
 .tag { padding: .1rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
 
 .banner { position: fixed; z-index: 30; left: .75rem; right: .75rem; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + .75rem);

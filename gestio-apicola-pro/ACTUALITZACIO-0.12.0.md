@@ -32,6 +32,12 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 - Missatge sense activitat: «Encara no hi ha activitats registrades.»
 - **Coherència rusc/nucli/apiari**: les revisions i incidències generals d'apiari no s'assignen a cap rusc; la fitxa del rusc ho indica i enllaça la fitxa de l'apiari, on es continuen consultant. Les divisions surten al rusc d'origen i al de destinació (és el mateix esdeveniment, una vegada a cada fitxa).
 
+### 2.3 Darreres actuacions de cada apiari
+- El llistat **Apiaris** mostra, a més dels ruscos i nuclis, l'**últim tractament** (producte, patologia i data), l'**última alimentació** (tipus d'aliment i data) i l'**última visita** (data de la darrera revisió general de l'apiari). Si el tractament o l'alimentació es van aplicar a diversos ruscos el mateix dia (p. ex. a tot l'apiari), s'indica quants. Sense registres: «Cap tractament registrat», «Cap alimentació registrada», «Cap visita registrada».
+- La fitxa de l'apiari mostra les mateixes dades a «Dades».
+- Servei nou `catalogService.latestActivityByApiary()` (només lectura; consulta reactiva: s'actualitza en registrar una actuació). Exclou registres i ruscos de la paperera. A igualtat de data, guanya el registre creat més tard.
+- Els tractaments i les alimentacions són de rusc: s'atribueixen a l'apiari on és **ara** el rusc (mateix criteri que els informes, perquè el model no guarda l'historial de trasllats). La «visita» és la revisió general d'apiari (`inspections`).
+
 ## 3. Esquema de dades i migració
 - **No cal migració ni canvi de versió de l'esquema**: `color` és un camp nou **no indexat** dins de la taula `queens`; Dexie no requereix canviar l'esquema (continua a v9).
 - **Compatibilitat amb dades antigues**: les reines guardades amb la v0.11.0 (o restaurades d'una còpia antiga) no tenen `color`. No es reescriuen: en llegir-les es tracten com a «sense color» (`normalizeQueenColor` / `withQueenColor`), i el component també és robust davant valors desconeguts. La validació accepta el camp absent i rebutja colors desconeguts.
@@ -39,11 +45,12 @@ Color de la reina visible a ruscos i nuclis, i historial d'activitat a la part s
 
 ## 4. Proves executades (resultats reals)
 - `npm run typecheck`: sense errors.
-- `npm test`: **37 fitxers, 223 proves superades** (206 de la v0.11.0 + 17 noves), sense avisos a la consola.
+- `npm test`: **39 fitxers, 228 proves superades** (206 de la v0.11.0 + 22 noves), sense avisos a la consola.
 - `npm run build`: correcte (PWA, 21 entrades precarregades). Avís existent de mida del fragment JS (> 500 kB), no bloquejant.
 - `npm run build:embedded`: correcte (`dist-embedded/index.html`).
 
 Proves noves:
+- `src/services/apiaryLatest.test.ts` i `src/features/apiaries/apiaries.ui.test.tsx`: darrer tractament, alimentació i visita per apiari; tractament i alimentació de tot l'apiari (recompte de ruscos); sense barrejar apiaris; paperera exclosa; desempat per creació; trasllat del rusc; textos «Cap … registrat»; actualització automàtica del llistat; fitxa de l'apiari.
 - `src/features/hives/hiveDetail.ui.test.tsx` (interfície completa): reina blava → indicador a la fitxa, al llistat de ruscos i a l'apiari; canvi a groc a tots els llocs; trasllat a un altre rusc (desapareix de l'anterior i apareix al nou); substituïda → sense indicador; el mateix cicle amb un nucli (inclou contorn del blanc i reina morta); rusc sense reina; ordre de les seccions i historial amb les dades reals, sense activitats d'altres ruscos ni revisions d'apiari.
 - `src/services/hiveActivity.test.ts`: revisió i incidència (generals d'apiari, no apareixen al rusc), alimentació, tractament, registre i canvi de reina; ordre cronològic i desempat per marca temporal; cap activitat d'un altre rusc; edició (data i dosi actualitzades, canvi anotat) i eliminació (desapareix dels registres vigents i l'historial anota l'enviament a la paperera una sola vegada); **tancar i tornar a obrir la base de dades** conserva historial i colors; trasllat rusc → nucli; dues reines actives rebutjades; dades antigues sense color.
 - `src/domain/history.test.ts`, `src/domain/validation.test.ts`, `src/services/catalogService.test.ts`, `src/data/backup.test.ts`: ordenació de l'activitat, normalització del color, validació, reina activa per rusc, color a l'historial i viatge del color dins la còpia (també des d'una còpia de la v0.11.0).

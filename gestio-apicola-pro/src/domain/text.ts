@@ -29,6 +29,10 @@ export const formatCoordinate = (value: number | null): string => (value === nul
 export const formatDay = (day: string): string =>
   new Intl.DateTimeFormat('ca', { dateStyle: 'long' }).format(new Date(`${day}T00:00:00`));
 
+/** Data curta per a llistats: «AAAA-MM-DD» (dia local) o una data ISO completa → «20 de nov. 2026». */
+export const formatShortDay = (value: string): string =>
+  new Intl.DateTimeFormat('ca', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T00:00:00` : value));
+
 /** Codis consecutius per a l'alta múltiple: («A-», 1, 3) → A-01, A-02, A-03. Retorna null si els números no són vàlids. */
 export function makeCodes(prefix: string, start: number, count: number): string[] | null {
   if (!Number.isInteger(start) || start < 0 || !Number.isInteger(count) || count < 1 || count > 500) return null;

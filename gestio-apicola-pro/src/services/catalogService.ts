@@ -8,6 +8,17 @@ import { QUEEN_COLOR_LABELS, normalizeQueenColor, withQueenColor } from '../doma
 import type { Apiary, ChangeLogEntry, EntityName, Feeding, Harvest, Hive, Queen, Reproduction, Treatment, UUID, Worker } from '../domain/types';
 
 export interface ApiarySummary { apiary: Apiary; hives: number; nuclei: number }
+/**
+ * Darreres actuacions d'un apiari (v0.12.0). Els tractaments i les alimentacions són de rusc: s'atribueixen a
+ * l'apiari on és ara el rusc (el model no guarda l'historial dels trasllats). `hives` compta els ruscos que van
+ * rebre el mateix tractament o alimentació aquell dia (p. ex. quan s'aplica a tot l'apiari).
+ */
+export interface ApiaryLatest {
+  treatment: { product: string; target: Treatment['target']; appliedOn: string; hives: number } | null;
+  feeding: { kind: Feeding['kind']; fedOn: string; amount: number; unit: Feeding['unit']; hives: number } | null;
+  /** Darrera revisió general de l'apiari (visita). */
+  inspection: { inspectedAt: string; workPerformed: string } | null;
+}
 export interface HiveRow { hive: Hive; apiaryName: string | null }
 export interface QueenRow { queen: Queen; hiveCode: string | null }
 export interface TreatmentRow { treatment: Treatment; hiveCode: string | null }
@@ -115,6 +126,52 @@ export function createCatalogService(database: ApiariDatabase, ctx: WriteContext
     async activeQueensByHive(): Promise<Map<UUID, Queen>> {
       const queens = await database.queens.filter((q) => !q.deletedAt && q.status === 'active').toArray();
       return new Map(queens.map((q) => [q.hiveId, withQueenColor(q)]));
+    },
+
+    /**
+     * Darrer tractament, darrera alimentació i darrera visita (revisió) de cada apiari, per al llistat i la fitxa.
+     * Només llegeix: no crea ni modifica cap registre. Exclou els registres i els ruscos de la paperera.
+     */
+    async latestActivityByApiary(): Promise<Map<UUID, ApiaryLatest>> {
+      const [hives, treatments, feedings, inspections] = await Promise.all([
+        database.hives.filter((h) => !h.deletedAt && !!h.apiaryId).toArray(),
+        database.treatments.filter((t) => !t.deletedAt).toArray(),
+        database.feedings.filter((f) => !f.deletedAt).toArray(),
+        database.inspections.filter((i) => !i.deletedAt && !!i.apiaryId).toArray(),
+      ]);
+      const apiaryOfHive = new Map(hives.map((h) => [h.id, h.apiaryId as UUID]));
+      const result = new Map<UUID, ApiaryLatest>();
+      const entry = (apiaryId: UUID) => {
+        let e = result.get(apiaryId);
+        if (!e) { e = { treatment: null, feeding: null, inspection: null }; result.set(apiaryId, e); }
+        return e;
+      };
+      /** El més recent per data de realització i, a igualtat de dia, per la creació del registre. */
+      const newest = <T extends { createdAt: string }>(rows: T[], day: (r: T) => string) =>
+        rows.reduce<T | null>((best, r) => (!best || day(r) > day(best) || (day(r) === day(best) && r.createdAt > best.createdAt) ? r : best), null);
+      const byApiary = <T extends { hiveId: UUID }>(rows: T[]) => {
+        const map = new Map<UUID, T[]>();
+        for (const r of rows) {
+          const apiaryId = apiaryOfHive.get(r.hiveId);
+          if (apiaryId) map.set(apiaryId, [...(map.get(apiaryId) ?? []), r]);
+        }
+        return map;
+      };
+      for (const [apiaryId, rows] of byApiary(treatments)) {
+        const t = newest(rows, (r) => r.appliedOn)!;
+        const same = new Set(rows.filter((r) => r.appliedOn === t.appliedOn && r.product === t.product).map((r) => r.hiveId));
+        entry(apiaryId).treatment = { product: t.product, target: t.target, appliedOn: t.appliedOn, hives: same.size };
+      }
+      for (const [apiaryId, rows] of byApiary(feedings)) {
+        const f = newest(rows, (r) => r.fedOn)!;
+        const same = new Set(rows.filter((r) => r.fedOn === f.fedOn && r.kind === f.kind).map((r) => r.hiveId));
+        entry(apiaryId).feeding = { kind: f.kind, fedOn: f.fedOn, amount: f.amount, unit: f.unit, hives: same.size };
+      }
+      for (const i of inspections) {
+        const e = entry(i.apiaryId as UUID);
+        if (!e.inspection || i.inspectedAt > e.inspection.inspectedAt) e.inspection = { inspectedAt: i.inspectedAt, workPerformed: i.workPerformed };
+      }
+      return result;
     },
 
     async listApiaries(): Promise<ApiarySummary[]> {
