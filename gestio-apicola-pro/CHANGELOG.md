@@ -1,5 +1,16 @@
 # Canvis
 
+## 0.13.0 — Fase 10: aplicació Android (APK de proves)
+- **Aplicació Android** amb Capacitor 8 (`android/`): la mateixa app i les mateixes funcions, sense connexió i sense servidor, amb icona adaptativa, pantalla d'inici i barres del sistema amb els colors de l'app. La versió de l'APK surt de `package.json`.
+- **GPS natiu** (`@capacitor/geolocation`): permís d'ubicació d'Android i una lectura per segon d'alta precisió per a la captura amb mitjana de la v0.12.0.
+- **Fotografies amb la càmera nativa**, «Fer una fotografia» i «Triar de la galeria» (`@capacitor/camera`), amb la mateixa compressió.
+- **Còpies, intercanvi, CSV i Excel funcionen a Android**: abans hi estaven desactivats. Ara s'obren al menú «Compartir» (desar a Drive o a Fitxers, correu, WhatsApp…), amb avís si es tanca sense desar. L'informe per imprimir es comparteix com a pàgina web.
+- **«Navegar-hi»** amb `geo:`: obre l'app de mapes o navegació que es triï. **Botó «Enrere»** d'Android: pantalla anterior o minimitzar.
+- **Compilació per a Android** sense Service Worker (`npm run build:android`, `dist-android/`); `npm run android:sync` i `npm run android:apk`.
+- **GitHub Actions** (`.github/workflows/android.yml`): proves + APK de proves com a artifact. Opcionalment es pot signar sempre amb la mateixa clau (secret `ANDROID_DEBUG_KEYSTORE_BASE64`) perquè cada APK nou s'instal·li damunt de l'anterior conservant les dades.
+- Dependències: connectors oficials de Capacitor 8 (`android`, `app`, `camera`, `filesystem`, `geolocation`, `share` i `splash-screen`); `@capacitor/core` i `@capacitor/cli` 8.6.3. 0 vulnerabilitats. Sense canvis d'esquema (v9).
+- Verificació: comprovació de tipus, **272 proves** (19 noves), compilacions PWA, embedded i Android, i APK compilat a GitHub Actions. Detall a `ACTUALITZACIO-0.13.0.md`.
+
 ## 0.12.0 — Color de la reina i historial d'activitat del rusc
 - **Color de la reina** (`Queen.color`: blanc, groc, roig, verd, blau o sense color) triat al registre i a l'edició de la reina. Indicador circular amb contorn, etiqueta i atribut accessible als llistats de ruscos i nuclis, a la fitxa de l'apiari, a la fitxa del rusc/nucli i a «Gestió de reines». Sempre llegit de la reina activa a la base de dades: apareix, canvia, segueix els trasllats i desapareix quan la reina deixa de ser activa.
 - **Trasllat de la reina** a un altre rusc o nucli des de l'edició (camp «Rusc o nucli»), amb la regla existent d'una sola reina activa per rusc.

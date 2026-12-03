@@ -2,6 +2,8 @@
 
 Gestió apícola professional, offline-first.
 
+**Versió 0.13.0 — Fase 10:** aplicació Android (APK) amb GPS, càmera i fitxers natius: còpies, intercanvi i informes es desen o s'envien amb el menú «Compartir» del mòbil. L'APK de proves el compila GitHub Actions.
+
 **Versió 0.12.0:** color de la reina visible a ruscos i nuclis (vinculat a la reina activa) i historial d'activitat a la part superior de la fitxa del rusc.
 
 **Versió 0.11.0 — Fase 9:** informes i estadístiques offline amb filtres per dates, apiari, treballador i activitat; resums d'inventari, força, sanitat, alimentació, collites i divisions; exportació CSV i Excel (.xlsx), i impressió a PDF.
@@ -29,11 +31,12 @@ Gestió apícola professional, offline-first.
 - **Informes (Fase 9)**: estadístiques locals amb filtres, comparativa mensual, producció, activitat, incidències i exportacions CSV/Excel (.xlsx)/PDF.
 - **Fotografies (Fase 8)**: galeries a la fitxa de cada apiari i de cada rusc; es **comprimeixen** en desar-les (1.600 px, JPEG 85 %), es veuen en gran amb data i observacions editables, van a la paperera i es restauren; **viatgen dins les còpies i els intercanvis** (base64) i tornen a ser imatges en restaurar o combinar.
 - Migració de la base de dades v8 a **v9** (taula de fotografies), conservant totes les dades anteriors. Les còpies antigues s'importen amb la taula buida.
+- **Aplicació Android (Fase 10)**: GPS natiu, fotos amb la càmera o la galeria, fitxers al menú «Compartir», «Navegar-hi» amb l'app de mapes del mòbil i botó «Enrere».
 - Emmagatzematge local amb Dexie / IndexedDB.
 
 ## Preparar el projecte
 
-Requereix Node.js 20 o superior.
+Requereix Node.js 22 o superior (les ordres de Capacitor ho necessiten).
 
 ```bash
 npm ci
@@ -59,6 +62,21 @@ npm run build:embedded:release
 Aquesta compilació utilitza el nom de base de dades estable `gestio-apicola-pro` i executa la migració v9 sobre les dades existents. **Abans d'obrir-la amb dades reals, exporta una còpia de seguretat des de Configuració.**
 
 Els HTML resultants es creen a `dist-embedded/index.html`.
+
+## Aplicació Android (Fase 10)
+
+**APK de proves sense instal·lar res:** cada canvi de la PR o de `main` el compila GitHub Actions («APK Android»). Es descarrega a la pestanya *Actions* → execució → *Artifacts*. Instruccions completes i signatura estable a `ACTUALITZACIO-0.13.0.md`.
+
+**Amb Android Studio** (JDK 21 i SDK d'Android):
+
+```bash
+npm ci
+npm run android:sync     # compila la web sense Service Worker (dist-android) i la copia a android/
+npx cap open android     # obre Android Studio
+npm run android:apk      # o bé: APK de proves a android/app/build/outputs/apk/debug/
+```
+
+Les icones es tornen a generar amb `python3 scripts/android-resources.py` (cal Pillow).
 
 ## Notes
 

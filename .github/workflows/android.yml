@@ -94,6 +94,23 @@ jobs:
             echo "Descarregueu-lo a **Artifacts**, més avall. Al mòbil: obriu el fitxer i permeteu «instal·lar aplicacions desconegudes»."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Comprovar l'APK (paquet, versió, permisos i web sense Service Worker)
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          "$AAPT2" dump badging "$NAME" > badging.txt
+          grep -q "^package: name='cat.gestioapicola.pro'" badging.txt
+          grep -q "versionName='$VERSION'" badging.txt
+          for permission in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION CAMERA; do
+            grep -q "uses-permission: name='android.permission.$permission'" badging.txt
+          done
+          unzip -l "$NAME" > contents.txt
+          grep -q "assets/public/index.html" contents.txt
+          if grep -q "assets/public/sw.js" contents.txt; then echo "::error::L'APK no ha de tenir Service Worker"; exit 1; fi
+          echo "::notice title=APK comprovat::$(grep -o "^package: name='[^']*' versionCode='[^']*' versionName='[^']*'" badging.txt) · $(grep -o "^sdkVersion:'[0-9]*'" badging.txt) · $(grep -o "^targetSdkVersion:'[0-9]*'" badging.txt) · permisos: $(grep -o "uses-permission: name='[^']*'" badging.txt | sed "s/.*android.permission.//; s/'//" | tr '\n' ' ')· fitxers web: $(grep -c 'assets/public/' contents.txt) · $(du -h "$NAME" | cut -f1)"
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.apk.outputs.name }}
