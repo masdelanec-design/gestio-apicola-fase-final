@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => {
   return {
   // Rutes relatives: l'app funciona des d'un subdirectori, des de fitxers locals i dins de Capacitor.
   base: './',
+  // Dev server accessible des del preview d'Arena (host dinàmic) i des de la xarxa local.
+  server: { host: true, allowedHosts: true },
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
   },

@@ -1,0 +1,4 @@
+# Artefactes de producció de vídeo (es guarden al workspace, no al repositori)
+video/gravacions/*.mp4
+video/gravacions/*.frames/
+deliverables/
