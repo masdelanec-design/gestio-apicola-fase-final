@@ -19,7 +19,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: demo-crowdfunding-pages
+  group: demo-crowdfunding-pages-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
