@@ -4,9 +4,11 @@ import type { Apiary, ChangeLogEntry, Hive, ApiaryInspection, ApiaryIncident, Qu
 import { upgradeApiaryToV3, upgradeHiveToV3 } from '../domain/upgrades';
 
 // Les compilacions embedded normals són de prova i utilitzen una BD separada per no tocar la fase estable.
-export const DB_NAME = import.meta.env.VITE_SAFE_TEST_DB === 'true'
-  ? 'gestio-apicola-pro-test-v09'
-  : 'gestio-apicola-pro';
+export const DB_NAME = import.meta.env.VITE_DEMO_MODE === 'true'
+  ? 'gestio-apicola-pro-demo-crowdfunding'
+  : import.meta.env.VITE_SAFE_TEST_DB === 'true'
+    ? 'gestio-apicola-pro-test-v09'
+    : 'gestio-apicola-pro';
 
 /**
  * Base de dades local (IndexedDB via Dexie).
