@@ -94,10 +94,10 @@ export async function seedCrowdfundingDemo(): Promise<void> {
     queenNote: 'Reina de demostració', notes: 'Divisió fictícia per mostrar la traçabilitat.',
   }];
 
-  await db.transaction('rw',
+  await db.transaction('rw', [
     db.meta, db.workers, db.apiaries, db.hives, db.queens, db.inspections,
     db.incidents, db.treatments, db.feedings, db.harvests, db.reproductions,
-    async () => {
+  ], async () => {
       // Recheck inside the transaction so repeated startup cannot duplicate the sample records.
       if (await db.apiaries.count() > 0) return;
       await db.workers.add(worker);
