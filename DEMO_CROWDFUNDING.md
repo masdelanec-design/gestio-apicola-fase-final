@@ -24,7 +24,7 @@ La compilació queda a `dist-embedded/index.html`.
 
 ## Publicació
 
-El workflow `.github/workflows/demo-crowdfunding.yml` executa typecheck, proves, construeix l'HTML d'un sol fitxer i el publica a GitHub Pages quan hi ha canvis en aquesta branca. La publicació necessita que GitHub Pages estiga configurat amb «GitHub Actions» com a font.
+El workflow `.github/workflows/demo-crowdfunding.yml` executa typecheck, proves, construeix l'HTML d'un sol fitxer i el publica a GitHub Pages quan hi ha canvis en aquesta branca. La publicació necessita que GitHub Pages estiga configurat amb «GitHub Actions» com a font. El workflow de PR només valida; la publicació s'executa amb pushes a aquesta branca.
 
 ## Important
 
