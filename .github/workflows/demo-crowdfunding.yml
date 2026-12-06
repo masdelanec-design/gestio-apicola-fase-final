@@ -6,6 +6,11 @@ on:
     paths:
       - 'gestio-apicola-pro/**'
       - '.github/workflows/demo-crowdfunding.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'gestio-apicola-pro/**'
+      - '.github/workflows/demo-crowdfunding.yml'
   workflow_dispatch:
 
 permissions:
@@ -47,6 +52,7 @@ jobs:
           path: gestio-apicola-pro/dist-embedded
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
