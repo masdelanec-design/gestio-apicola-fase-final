@@ -13,6 +13,7 @@ export function AppShell() {
       <button type="button" className="skip-link" onClick={() => mainRef.current?.focus()}>Salta al contingut</button>
       <Sidebar />
       <div className="shell__body">
+        {import.meta.env.VITE_DEMO_MODE === 'true' && <div className="demo-ribbon" role="status"><strong>DEMO AUDIOVISUAL</strong><span>Dades fictícies · Entorn separat · No utilitzar per a gestió real</span></div>}
         <TopBar />
         <main id="main" className="main" ref={mainRef} tabIndex={-1}>
           <Outlet />

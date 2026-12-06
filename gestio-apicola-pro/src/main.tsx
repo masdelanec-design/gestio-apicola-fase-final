@@ -9,12 +9,14 @@ import { StartupError } from './app/StartupError';
 import { ensureDeviceIdentity } from './data/meta';
 import { requestPersistentStorage } from './services/storageService';
 import { hideSplashScreen, installNativeShell } from './platform/nativeShell';
+import { seedCrowdfundingDemo } from './demo/seedCrowdfundingDemo';
 
 async function bootstrap() {
   const root = createRoot(document.getElementById('root')!);
   // Android (Fase 10): botó «Enrere» del sistema. Al navegador no fa res.
   void installNativeShell().catch(() => undefined);
   try {
+    if (import.meta.env.VITE_DEMO_MODE === 'true') await seedCrowdfundingDemo();
     const identity = await ensureDeviceIdentity();
     root.render(
       <StrictMode>
