@@ -5,4 +5,5 @@ declare const __APP_VERSION__: string;
 
 interface ImportMetaEnv {
   readonly VITE_SAFE_TEST_DB?: string;
+  readonly VITE_DEMO_MODE?: string;
 }
