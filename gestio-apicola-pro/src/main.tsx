@@ -9,6 +9,7 @@ import { StartupError } from './app/StartupError';
 import { ensureDeviceIdentity } from './data/meta';
 import { requestPersistentStorage } from './services/storageService';
 import { hideSplashScreen, installNativeShell } from './platform/nativeShell';
+import { seedCrowdfundingDemo } from './demo/seedCrowdfundingDemo';
 
 async function bootstrap() {
   const root = createRoot(document.getElementById('root')!);
