@@ -16,6 +16,7 @@ async function bootstrap() {
   // Android (Fase 10): botó «Enrere» del sistema. Al navegador no fa res.
   void installNativeShell().catch(() => undefined);
   try {
+    if (import.meta.env.VITE_DEMO_MODE === 'true') await seedCrowdfundingDemo();
     const identity = await ensureDeviceIdentity();
     root.render(
       <StrictMode>
